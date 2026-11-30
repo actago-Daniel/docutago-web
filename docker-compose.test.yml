@@ -1,0 +1,96 @@
+# =====================================================================
+#  Docutago Web – TESTUMGEBUNG (https://docutago-test.actago.info)
+#
+#  Läuft neben Live auf demselben Server, aber komplett getrennt:
+#    * Ordner           /opt/docutago-web-test   (Git-Branch „test“)
+#    * Einstellungen    nur .env.test (Vorlage env-test.example) – eigene
+#                       Schlüssel, eigenes DB-Kennwort, nichts aus Live
+#    * eigene Container docutago-web-test, -test-worker, -test-db, -test-redis
+#    * eigene Daten     Volume docutago-web-test_pgdata
+#    * DOCUTAGO_ENV=staging  → Balken „TESTUMGEBUNG“ auf jeder Seite
+#
+#  Kein eigener Caddy: Der Caddy der Live-Installation leitet APP_DOMAIN_TEST
+#  hierher. Dafür hängt nur der Web-Container zusätzlich im Netz von Live.
+#  Die Dienste heißen bewusst db-test/redis-test, damit der Web-Container im
+#  Live-Netz nie versehentlich die Live-Datenbank „db“ erreicht.
+#
+#  Aufruf im Ordner /opt/docutago-web-test:
+#      ./install-linux.sh     erstes Einrichten
+#      ./deploy.sh            neuen Stand aus GitHub holen und neu bauen
+#      docker compose --env-file .env.test -f docker-compose.test.yml ps
+#      docker compose --env-file .env.test -f docker-compose.test.yml logs -f --tail 50 web-test
+# =====================================================================
+name: docutago-web-test
+
+x-app: &app
+  build: { context: ., dockerfile: deploy/Dockerfile }
+  image: docutago-web:test
+  restart: unless-stopped
+  env_file: .env.test
+  environment:
+    TZ: Europe/Berlin
+    DOCUTAGO_ENV: staging
+    DOCUTAGO_DATABASE_URL: postgresql://docutago:${DB_PASSWORT:?DB_PASSWORT fehlt in der .env.test}@db-test:5432/docutago
+    DOCUTAGO_REDIS_URL: redis://redis-test:6379/0
+  depends_on:
+    db-test: { condition: service_healthy }
+    redis-test: { condition: service_healthy }
+
+services:
+  web-test:
+    <<: *app
+    container_name: docutago-web-test
+    command: >-
+      uvicorn web.app.main:app --host 0.0.0.0 --port 8000 --workers 1
+      --proxy-headers --forwarded-allow-ips=*
+    expose: ["8000"]
+    networks:
+      - default
+      - live
+    healthcheck:
+      test: ["CMD", "python", "-c",
+             "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=4)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+  worker-test:
+    <<: *app
+    container_name: docutago-web-test-worker
+    command: rq worker schnell --url redis://redis-test:6379/0
+
+  db-test:
+    image: postgres:16
+    container_name: docutago-web-test-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: docutago
+      POSTGRES_USER: docutago
+      POSTGRES_PASSWORD: ${DB_PASSWORT:?DB_PASSWORT fehlt in der .env.test}
+      TZ: Europe/Berlin
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U docutago -d docutago"]
+      interval: 10s
+      retries: 10
+
+  redis-test:
+    image: redis:7
+    container_name: docutago-web-test-redis
+    restart: unless-stopped
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      retries: 10
+
+networks:
+  # Netz der Live-Installation (docker-compose.yml in /opt/docutago-web),
+  # damit deren Caddy diesen Container unter „docutago-web-test“ erreicht
+  live:
+    name: docutago-web_default
+    external: true
+
+volumes:
+  pgdata:

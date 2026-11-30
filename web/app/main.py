@@ -1,0 +1,210 @@
+"""Docutago Web – Gerüst (Phase 1, P1-07 und P1-07b), eigenständiges Projekt neben der .exe.
+
+Zeigt, dass die Bausteine der Zielarchitektur zusammenspielen:
+- FastAPI mit serverseitig gerenderten Seiten (Jinja2) und HTMX
+- Anmeldung über Zoho-OAuth mit Sitzung (P1-07b, Plan 4.1); die Test-Anmeldung
+  gibt es nur noch lokal, solange kein Zoho-Client eingetragen ist
+- PostgreSQL und redis (Prüfung unter /health)
+- Hintergrundjob über redis/RQ mit Fortschrittsanzeige
+
+Wichtig (siehe Plan, E2): Routen sind normale `def`-Funktionen. FastAPI führt
+sie im Thread-Pool aus, blockierende Aufrufe halten so nicht den ganzen Server an.
+"""
+
+from __future__ import annotations
+
+import logging
+from pathlib import Path
+
+import psycopg
+import redis
+from fastapi import FastAPI, Form, HTTPException, Request
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
+from fastapi.staticfiles import StaticFiles
+from fastapi.templating import Jinja2Templates
+from rq import Queue
+from rq.exceptions import NoSuchJobError
+from rq.job import Job
+from starlette.middleware.sessions import SessionMiddleware
+
+from . import zoho_oauth
+from .jobs import demo_job
+from .settings import settings
+
+LOGGER = logging.getLogger("docutago.web")
+
+app = FastAPI(title="Docutago Web", docs_url=None if settings.env != "dev" else "/docs")
+app.add_middleware(
+    SessionMiddleware,
+    secret_key=settings.session_secret,
+    session_cookie="docutago_session",
+    max_age=settings.session_max_age_s,
+    same_site="lax",  # lax reicht: der Rücksprung von Zoho ist eine normale GET-Navigation
+    https_only=settings.env != "dev",
+)
+
+app.mount("/static", StaticFiles(directory=str(Path(__file__).parent / "static")), name="static")  # htmx liegt lokal, kein CDN
+templates = Jinja2Templates(directory=str(Path(__file__).parent / "templates"))
+# Für den Balken „TESTUMGEBUNG“ (DOCUTAGO_ENV=staging), als Funktion, damit Tests umschalten können
+templates.env.globals["umgebung"] = lambda: settings.env
+redis_conn = redis.Redis.from_url(settings.redis_url, socket_connect_timeout=3, socket_timeout=5)
+queue_fast = Queue("schnell", connection=redis_conn)
+
+
+def current_user(request: Request) -> dict | None:
+    return request.session.get("user")
+
+
+def require_user(request: Request) -> dict:
+    user = current_user(request)
+    if not user:
+        raise HTTPException(status_code=401, detail="Nicht angemeldet")
+    return user
+
+
+def render_login(request: Request, fehler: str | None = None, status_code: int = 200):
+    return templates.TemplateResponse(
+        request,
+        "login.html",
+        {
+            "dev_login": settings.dev_login_enabled,
+            "zoho_login": settings.zoho_login_enabled,
+            "fehler": fehler,
+        },
+        status_code=status_code,
+    )
+
+
+@app.get("/health")
+def health() -> JSONResponse:
+    """Für Uptime Kuma: 200 nur, wenn Datenbank und redis erreichbar sind."""
+    status = {"datenbank": False, "redis": False}
+    try:
+        with psycopg.connect(settings.database_url, connect_timeout=3) as conn:
+            conn.execute("SELECT 1")
+        status["datenbank"] = True
+    except Exception:
+        pass
+    try:
+        status["redis"] = bool(redis_conn.ping())
+    except Exception:
+        pass
+    return JSONResponse(status, status_code=200 if all(status.values()) else 503)
+
+
+@app.get("/", response_class=HTMLResponse)
+def index(request: Request):
+    user = current_user(request)
+    if not user:
+        return RedirectResponse("/login", status_code=303)
+    return templates.TemplateResponse(request, "index.html", {"user": user})
+
+
+# ---------------------------------------------------------------- Anmeldung
+
+@app.get("/login", response_class=HTMLResponse)
+def login_form(request: Request):
+    return render_login(request)
+
+
+@app.post("/login", response_class=HTMLResponse)
+def login(request: Request, email: str = Form(...)):
+    """Test-Anmeldung, nur lokal und nur ohne eingetragenen Zoho-Client."""
+    if not settings.dev_login_enabled:
+        raise HTTPException(status_code=404)
+    email = email.strip().lower()
+    if not email.endswith("@" + settings.allowed_domain):
+        return render_login(request, f"Nur Adressen @{settings.allowed_domain} sind erlaubt.", 400)
+    request.session.clear()  # keine alte Sitzung weiterverwenden
+    request.session["user"] = {"email": email, "name": email.split("@")[0], "quelle": "test"}
+    return RedirectResponse("/", status_code=303)
+
+
+@app.get("/auth/zoho/login")
+def zoho_login(request: Request):
+    """Leitet zu Zoho weiter. `state` liegt in der Sitzung und wird im Callback geprüft."""
+    if not settings.zoho_login_enabled:
+        raise HTTPException(status_code=404)
+    state = zoho_oauth.new_state()
+    request.session["zoho_state"] = state
+    return RedirectResponse(zoho_oauth.authorize_url(settings, state["value"]), status_code=303)
+
+
+@app.get("/auth/zoho/callback", response_class=HTMLResponse)
+def zoho_callback(
+    request: Request,
+    code: str | None = None,
+    state: str | None = None,
+    error: str | None = None,
+):
+    if not settings.zoho_login_enabled:
+        raise HTTPException(status_code=404)
+
+    # state immer verbrauchen, damit ein Rücksprung nur einmal gilt
+    stored_state = request.session.pop("zoho_state", None)
+    if not zoho_oauth.state_is_valid(stored_state, state, settings.zoho_state_max_age_s):
+        return render_login(request, "Die Anmeldung ist abgelaufen oder ungültig. Bitte erneut anmelden.", 400)
+    if error:
+        text = "Du hast den Zugriff bei Zoho abgelehnt." if error == "access_denied" else f"Zoho meldet: {error}"
+        return render_login(request, text, 400)
+    if not code:
+        return render_login(request, "Zoho hat keinen Anmelde-Code gesendet.", 400)
+
+    try:
+        zoho_oauth.check_accounts_server(settings, request.query_params.get("accounts-server"))
+        tokens = zoho_oauth.exchange_code(settings, code)
+        user = zoho_oauth.fetch_user(settings, tokens)
+    except zoho_oauth.ZohoLoginError as exc:
+        LOGGER.warning("Zoho-Login fehlgeschlagen: %s", exc)
+        return render_login(request, str(exc), 400)
+
+    # Gerüst: Access-Token wird nicht gespeichert und läuft nach einer Stunde ab.
+    # Rechte aus dem Admin-Panel (P0-02a) kommen hier später dazu.
+    request.session.clear()  # neue Sitzung nach dem Login (Schutz vor Session Fixation)
+    request.session["user"] = {
+        "email": user.email,
+        "name": user.name,
+        "zuid": user.zuid,
+        "crm_user_id": user.crm_user_id,
+        "quelle": "zoho",
+    }
+    LOGGER.info("Zoho-Login: %s", user.email)
+    return RedirectResponse("/", status_code=303)
+
+
+@app.post("/logout")
+def logout(request: Request):
+    request.session.clear()
+    return RedirectResponse("/login", status_code=303)
+
+
+# ---------------------------------------------------------------- Test-Job
+
+@app.post("/jobs/demo", response_class=HTMLResponse)
+def start_demo_job(request: Request):
+    user = require_user(request)
+    job = queue_fast.enqueue(demo_job, 10, job_timeout=60, meta={"user": user["email"]})
+    return templates.TemplateResponse(request, "job.html", {"job_id": job.id, "progress": 0,
+                                                            "text": "wartet auf den Worker …",
+                                                            "fertig": False, "ergebnis": None})
+
+
+@app.get("/jobs/{job_id}", response_class=HTMLResponse)
+def job_status(request: Request, job_id: str):
+    user = require_user(request)
+    try:
+        job = Job.fetch(job_id, connection=redis_conn)
+    except NoSuchJobError:
+        raise HTTPException(status_code=404) from None
+    if job.meta.get("user") != user["email"]:  # fremde Jobs gibt es für niemanden
+        raise HTTPException(status_code=404)
+    status = job.get_status()
+    fertig = status in ("finished", "failed", "stopped", "canceled")
+    ergebnis = job.return_value() if status == "finished" else (f"Fehler: {status}" if fertig else None)
+    return templates.TemplateResponse(request, "job.html", {
+        "job_id": job.id,
+        "progress": job.meta.get("progress", 0),
+        "text": job.meta.get("text", "wartet auf den Worker …"),
+        "fertig": fertig,
+        "ergebnis": ergebnis,
+    })

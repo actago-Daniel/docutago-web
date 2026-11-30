@@ -1,0 +1,15 @@
+# Nur requirements.txt und web/ werden ins Image kopiert
+.env
+.env.*
+*.pem
+sicherungen
+.git
+.idea
+.run
+.venv
+venv
+werkzeuge
+**/__pycache__
+.pytest_cache
+.ruff_cache
+web/tests

@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block kopf %}
+<form method="post" action="/logout"><span class="hinweis">{{ user.email }}</span> <button type="submit">Abmelden</button></form>
+{% endblock %}
+{% block inhalt %}
+<h1>Hallo {{ user.name }}</h1>
+{% if user.quelle == "zoho" %}
+  <p>Angemeldet über Zoho (CRM-Benutzer {{ user.crm_user_id }}).</p>
+{% else %}
+  <p class="hinweis">Angemeldet mit der lokalen Test-Anmeldung.</p>
+{% endif %}
+<p>Das Gerüst läuft: Webserver, Anmeldung und Sitzung funktionieren.</p>
+<p>Test für den Hintergrundjob: Der Job läuft im Worker, diese Seite zeigt nur den Fortschritt.</p>
+<button class="primaer" hx-post="/jobs/demo" hx-target="#job" hx-swap="innerHTML">Test-Job starten</button>
+<div id="job" style="margin-top: 16px;"></div>
+<p class="hinweis" style="margin-top: 32px;">Zustand von Datenbank und redis: <a href="/health">/health</a></p>
+{% endblock %}

@@ -1,0 +1,37 @@
+# =====================================================================
+#  Docutago Web – Einstellungen LIVE (Server, Ordner /opt/docutago-web)
+#
+#  install-linux.sh legt daraus beim ersten Aufruf die .env an und würfelt
+#  DOCUTAGO_SESSION_SECRET und DB_PASSWORT aus. Danach die Zoho-Werte
+#  eintragen (nano .env) und install-linux.sh erneut starten.
+#  Die .env kommt nie ins Repository (.gitignore) und hat Rechte 600.
+#
+#  Später (E13): Geheimnisse aus Infisical statt aus dieser Datei.
+# =====================================================================
+
+# --- Wird von install-linux.sh gewürfelt ------------------------------
+DOCUTAGO_SESSION_SECRET=
+DB_PASSWORT=
+
+# --- Zoho-Login (Client „Server-based Applications“ in api-console.zoho.eu)
+# Redirect-URI im Client genau so eintragen wie hier
+DOCUTAGO_ZOHO_CLIENT_ID=
+DOCUTAGO_ZOHO_CLIENT_SECRET=
+DOCUTAGO_ZOHO_REDIRECT_URI=https://docutago.actago.info/auth/zoho/callback
+
+# --- Adressen und Proxy -------------------------------------------------
+APP_DOMAIN=docutago.actago.info
+APP_DOMAIN_TEST=docutago-test.actago.info
+# IP des internen Netzes, auf der Caddy lauscht (leer = alle Schnittstellen)
+BIND_IP=
+# Ordner mit fullchain.pem und privkey.pem (leer = Projektordner)
+CERT_DIR=
+
+# --- Sicherung (backup.sh) -------------------------------------------------
+# Öffentlicher age-Schlüssel – trägt ./backup.sh --schluessel-erzeugen ein
+BACKUP_EMPFAENGER=
+# Wie viele Tage Sicherungen auf dem Server bleiben
+BACKUP_TAGE=30
+# Zweite Ablage außerhalb des Servers (P0-08): eingehängter Ordner
+# (z. B. /mnt/nas/docutago-web) oder benutzer@host:/pfad – leer = keine
+BACKUP_EXTERN=

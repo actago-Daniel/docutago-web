@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% if umgebung() == "staging" %}[TEST] {% endif %}Docutago</title>
+  <script src="/static/htmx.min.js"></script>
+  <style>
+    body { font-family: "Segoe UI", Calibri, sans-serif; margin: 0; background: #f6f6f4; color: #222; }
+    header { background: #fff; border-bottom: 1px solid #ddd; padding: 12px 24px; display: flex; justify-content: space-between; align-items: center; }
+    main { max-width: 720px; margin: 32px auto; background: #fff; padding: 24px 32px; border: 1px solid #ddd; border-radius: 8px; }
+    button { padding: 8px 16px; border-radius: 6px; border: 1px solid #888; background: #fff; cursor: pointer; }
+    button.primaer { background: #e5551b; color: #fff; border-color: #e5551b; }
+    input { padding: 8px; width: 100%; box-sizing: border-box; margin: 8px 0 16px; }
+    .balken { height: 12px; background: #eee; border-radius: 6px; overflow: hidden; }
+    .balken > div { height: 100%; background: #e5551b; }
+    .fehler { color: #b00020; }
+    .hinweis { color: #666; font-size: 0.9em; }
+    .testbalken { background: #b00020; color: #fff; text-align: center; padding: 6px 12px; font-weight: 600; letter-spacing: 0.05em; }
+  </style>
+</head>
+<body>
+  {% if umgebung() == "staging" %}<div class="testbalken">TESTUMGEBUNG – keine echten Daten eingeben</div>{% endif %}
+  <header><strong>Docutago</strong>{% block kopf %}{% endblock %}</header>
+  <main>{% block inhalt %}{% endblock %}</main>
+</body>
+</html>

@@ -1,0 +1,18 @@
+# Geheimnisse und Serverdaten
+.env
+.env.*
+!.env.example
+
+*.pem
+sicherungen/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+
+# PyCharm (Ausführungskonfigurationen in .run/ bleiben im Repo)
+.idea/

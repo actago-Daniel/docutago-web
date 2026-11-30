@@ -1,0 +1,65 @@
+# Lokale Entwicklung von Docutago Web. Alle Ports nur auf 127.0.0.1 (nur dein PC).
+#
+# Variante A – alles in Docker (aus dem Projektordner):
+#   docker compose -f deploy/compose.dev.yaml up --build
+#
+# Variante B – Web-App in PyCharm starten/debuggen, nur die Dienste in Docker:
+#   docker compose -f deploy/compose.dev.yaml up --build db redis worker
+#   danach in PyCharm die Ausführungskonfiguration "Docutago Web" starten
+name: docutago-web-dev
+
+x-app: &app
+  build: { context: .., dockerfile: deploy/Dockerfile }
+  env_file:
+    - path: ../.env           # Zoho-Client usw.; liegt nicht im Repo
+      required: false         # ohne Datei: Test-Anmeldung
+  volumes: ["../web:/app/web"]
+
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: docutago
+      POSTGRES_USER: docutago
+      POSTGRES_PASSWORD: docutago-dev   # nur lokal
+      TZ: Europe/Berlin
+    ports: ["127.0.0.1:5432:5432"]
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U docutago"]
+      interval: 5s
+      retries: 10
+
+  redis:
+    image: redis:7
+    ports: ["127.0.0.1:6379:6379"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      retries: 10
+
+  web:
+    <<: *app
+    command: uvicorn web.app.main:app --host 0.0.0.0 --port 8000 --reload --reload-dir /app/web
+    environment:              # geht vor der .env: im Container heißen die Dienste db und redis
+      DOCUTAGO_ENV: dev
+      DOCUTAGO_DATABASE_URL: postgresql://docutago:docutago-dev@db:5432/docutago
+      DOCUTAGO_REDIS_URL: redis://redis:6379/0
+    ports: ["127.0.0.1:8000:8000"]
+    depends_on:
+      db: { condition: service_healthy }
+      redis: { condition: service_healthy }
+
+  worker:
+    <<: *app
+    # RQ läuft nicht unter Windows, deshalb bleibt der Worker immer in Docker
+    command: rq worker schnell --url redis://redis:6379/0
+    environment:
+      DOCUTAGO_ENV: dev
+      DOCUTAGO_DATABASE_URL: postgresql://docutago:docutago-dev@db:5432/docutago
+      DOCUTAGO_REDIS_URL: redis://redis:6379/0
+    depends_on:
+      redis: { condition: service_healthy }
+
+volumes:
+  pgdata:

@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block inhalt %}
+<h1>Anmelden</h1>
+{% if fehler %}<p class="fehler">{{ fehler }}</p>{% endif %}
+{% if zoho_login %}
+  <p>Melde dich mit deinem Zoho-Konto an, wie in der Docutago-.exe.</p>
+  <p><a href="/auth/zoho/login"><button class="primaer" type="button">Mit Zoho anmelden</button></a></p>
+{% endif %}
+{% if dev_login %}
+  <p class="hinweis">Test-Anmeldung nur für die lokale Entwicklung, solange kein Zoho-Client eingetragen ist (Datei .env).</p>
+  <form method="post" action="/login">
+    <label for="email">E-Mail</label>
+    <input id="email" name="email" type="email" placeholder="vorname.nachname@actago.de" required>
+    <button class="primaer" type="submit">Anmelden</button>
+  </form>
+{% endif %}
+{% if not zoho_login and not dev_login %}
+  <p>Die Anmeldung über Zoho ist noch nicht eingerichtet.</p>
+{% endif %}
+{% endblock %}

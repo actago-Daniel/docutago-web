@@ -1,0 +1,119 @@
+# =====================================================================
+#  Docutago Web – LIVE (https://docutago.actago.info)
+#
+#  Ordner auf dem Server: /opt/docutago-web   (Git-Branch „main“)
+#  Einstellungen:         .env  (Vorlage env-server.example, nie im Git)
+#
+#  Container:
+#    docutago-web          Web-App (FastAPI, uvicorn)
+#    docutago-web-worker   Hintergrundjobs (RQ)
+#    docutago-web-db       PostgreSQL – Daten im Volume docutago-web_pgdata
+#    docutago-web-redis    Warteschlange für die Jobs (keine Daten, die bleiben müssen)
+#    docutago-web-proxy    Caddy: https mit dem Zertifikat der Systemadministration,
+#                          bedient auch die Testumgebung (APP_DOMAIN_TEST)
+#
+#  Aufruf im Ordner /opt/docutago-web:
+#      ./install-linux.sh                 erstes Einrichten
+#      ./deploy.sh                        neuen Stand aus GitHub holen und neu bauen
+#      docker compose ps
+#      docker compose logs -f --tail 50 web
+# =====================================================================
+name: docutago-web
+
+x-app: &app
+  build: { context: ., dockerfile: deploy/Dockerfile }
+  image: docutago-web:live
+  restart: unless-stopped
+  env_file: .env
+  environment:
+    TZ: Europe/Berlin
+    DOCUTAGO_ENV: production
+    DOCUTAGO_DATABASE_URL: postgresql://docutago:${DB_PASSWORT:?DB_PASSWORT fehlt in der .env}@db:5432/docutago
+    DOCUTAGO_REDIS_URL: redis://redis:6379/0
+  depends_on:
+    db: { condition: service_healthy }
+    redis: { condition: service_healthy }
+
+services:
+  web:
+    <<: *app
+    container_name: docutago-web
+    # Hinter Caddy: Proxy-Header übernehmen, damit die App https erkennt
+    command: >-
+      uvicorn web.app.main:app --host 0.0.0.0 --port 8000 --workers 2
+      --proxy-headers --forwarded-allow-ips=*
+    # Kein Port nach außen: erreichbar nur über Caddy
+    expose: ["8000"]
+    healthcheck:
+      test: ["CMD", "python", "-c",
+             "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=4)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+  worker:
+    <<: *app
+    container_name: docutago-web-worker
+    command: rq worker schnell --url redis://redis:6379/0
+
+  db:
+    image: postgres:16
+    container_name: docutago-web-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: docutago
+      POSTGRES_USER: docutago
+      POSTGRES_PASSWORD: ${DB_PASSWORT:?DB_PASSWORT fehlt in der .env}
+      TZ: Europe/Berlin
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U docutago -d docutago"]
+      interval: 10s
+      retries: 10
+
+  redis:
+    image: redis:7
+    container_name: docutago-web-redis
+    restart: unless-stopped
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      retries: 10
+
+  caddy:
+    image: caddy:2-alpine
+    container_name: docutago-web-proxy
+    restart: unless-stopped
+    environment:
+      TZ: Europe/Berlin
+      APP_DOMAIN: ${APP_DOMAIN:-docutago.actago.info}
+      APP_DOMAIN_TEST: ${APP_DOMAIN_TEST:-docutago-test.actago.info}
+    # BIND_IP auf die IP des internen Netzes setzen, damit nicht auf allen
+    # Schnittstellen gelauscht wird. Leer = alle.
+    ports:
+      - "${BIND_IP:-0.0.0.0}:80:80"
+      - "${BIND_IP:-0.0.0.0}:443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+      # Zertifikat der Systemadministration (fullchain.pem + privkey.pem) im
+      # Projektordner oder in CERT_DIR aus der .env, nur lesend eingebunden.
+      # Nach dem Austausch: docker compose restart caddy
+      - type: bind
+        source: ${CERT_DIR:-.}/fullchain.pem
+        target: /etc/caddy/zertifikat/fullchain.pem
+        read_only: true
+      - type: bind
+        source: ${CERT_DIR:-.}/privkey.pem
+        target: /etc/caddy/zertifikat/privkey.pem
+        read_only: true
+    depends_on:
+      - web
+
+volumes:
+  pgdata:
+  caddy_data:
+  caddy_config:

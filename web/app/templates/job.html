@@ -1,0 +1,8 @@
+<div {% if not fertig %}hx-get="/jobs/{{ job_id }}" hx-trigger="every 1s" hx-swap="outerHTML"{% endif %}>
+  {% if fertig %}
+    <p><strong>{{ ergebnis }}</strong></p>
+  {% else %}
+    <div class="balken"><div style="width: {{ progress }}%"></div></div>
+    <p class="hinweis">{{ text }} ({{ progress }} %)</p>
+  {% endif %}
+</div>

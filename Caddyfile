@@ -1,0 +1,97 @@
+# Docutago Web – Reverse Proxy (Caddy)
+#
+# Betrieb NUR im internen Netz bzw. über VPN, nicht öffentlich erreichbar.
+#
+# ZERTIFIKAT: kommt von der Systemadministration –
+#   fullchain.pem  (Serverzertifikat + Zwischenzertifikate)
+#   privkey.pem    (privater Schlüssel, ohne Kennwort)
+# Beide liegen auf dem Server im Projektordner /opt/docutago-web (oder in
+# CERT_DIR aus der .env). docker-compose.yml bindet sie schreibgeschützt nach
+# /etc/caddy/zertifikat/ ein. Caddy holt und erneuert selbst KEIN Zertifikat.
+# Erneuerung: neue Dateien ablegen, dann  docker compose restart caddy
+#
+# Das Zertifikat muss auf beide Namen lauten (APP_DOMAIN und APP_DOMAIN_TEST)
+# oder ein Platzhalterzertifikat *.actago.info sein. install-linux.sh prüft das.
+# Die Namen stehen in der .env, hier muss nichts geändert werden.
+{
+	# keine automatische Zertifikatsanfrage, keine automatische Umleitung
+	auto_https off
+}
+
+# ---------------------------------------------------------------------------
+# Live
+{$APP_DOMAIN:docutago.actago.info} {
+	tls /etc/caddy/zertifikat/fullchain.pem /etc/caddy/zertifikat/privkey.pem
+
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "same-origin"
+		-Server
+	}
+
+	# Uploads (Vorlagen, Dokumente) – Obergrenze je Anfrage
+	request_body {
+		max_size 50MB
+	}
+
+	reverse_proxy web:8000
+
+	log {
+		output file /data/zugriff.log {
+			roll_size 10mb
+			roll_keep 5
+		}
+	}
+}
+
+http://{$APP_DOMAIN:docutago.actago.info} {
+	redir https://{host}{uri} permanent
+}
+
+# ---------------------------------------------------------------------------
+# Testumgebung: Container „docutago-web-test“ aus docker-compose.test.yml im
+# Ordner /opt/docutago-web-test. Läuft der Test nicht, antwortet nur diese
+# Adresse mit Fehler 502 – Live ist davon nicht betroffen.
+{$APP_DOMAIN_TEST:docutago-test.actago.info} {
+	tls /etc/caddy/zertifikat/fullchain.pem /etc/caddy/zertifikat/privkey.pem
+
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "same-origin"
+		X-Robots-Tag "noindex, nofollow"
+		-Server
+	}
+
+	request_body {
+		max_size 50MB
+	}
+
+	reverse_proxy docutago-web-test:8000
+
+	log {
+		output file /data/zugriff-test.log {
+			roll_size 10mb
+			roll_keep 5
+		}
+	}
+}
+
+http://{$APP_DOMAIN_TEST:docutago-test.actago.info} {
+	redir https://{host}{uri} permanent
+}
+
+# ---------------------------------------------------------------------------
+# Notlösung ohne Zertifikat der Systemadministration: in beiden Blöcken die
+# tls-Zeile ersetzen durch
+#     tls internal
+# und in docker-compose.yml die beiden Einträge fullchain.pem/privkey.pem
+# auskommentieren. Dann warnt der Browser, bis das Stammzertifikat aus dem
+# Volume caddy_data (/data/caddy/pki/authorities/local/root.crt) verteilt ist.

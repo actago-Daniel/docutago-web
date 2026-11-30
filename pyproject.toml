@@ -1,0 +1,16 @@
+[project]
+name = "docutago-web"
+version = "0.1.0"
+description = "Docutago als Web-App (Gerüst, Phase 1) – eigenständig neben der Docutago-.exe"
+requires-python = ">=3.12"
+
+[tool.pytest.ini_options]
+testpaths = ["web/tests"]
+pythonpath = ["."]
+
+[tool.ruff]
+line-length = 130
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "B"]
