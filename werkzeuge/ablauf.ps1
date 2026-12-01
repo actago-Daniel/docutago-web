@@ -5,7 +5,7 @@
  Aufruf im Ordner docutago-web (PowerShell oder Eingabeaufforderung):
 
      .\ablauf erstmalig    nur einmal: Ordner mit dem leeren GitHub-Repo
-                           actago/docutago-web verbinden (main + test)
+                           actago-Daniel/docutago-web verbinden (main + test)
      .\ablauf neu <name>   neuen Branch vom aktuellen main anlegen
      .\ablauf pruefen      Tests und Code-Prüfung lokal laufen lassen
      .\ablauf test         Tests, Änderungen committen, pushen, PR nach
@@ -64,7 +64,7 @@ $OrdnerTest = Wert "ABLAUF_ORDNER_TEST" "/opt/docutago-web-test"
 $OrdnerLive = Wert "ABLAUF_ORDNER_LIVE" "/opt/docutago-web"
 $AdresseTest = "https://docutago-test.actago.info"
 $AdresseLive = "https://docutago.actago.info"
-$Repo        = "actago/docutago-web"
+$Repo        = "actago-Daniel/docutago-web"   # später: actago/docutago-web
 $Geschuetzt = @("main", "test")
 
 

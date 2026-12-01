@@ -116,7 +116,7 @@ Eingabeaufforderung: `ablauf …`):
 
 | Befehl | Was passiert |
 | --- | --- |
-| `.\ablauf erstmalig` | nur einmal: Ordner mit dem leeren Repo `actago/docutago-web` verbinden, erster Commit, `main` und `test` hochladen |
+| `.\ablauf erstmalig` | nur einmal: Ordner mit dem leeren Repo `actago-Daniel/docutago-web` verbinden, erster Commit, `main` und `test` hochladen |
 | `.\ablauf neu <name>` | neuen Branch vom aktuellen `main` anlegen |
 | `.\ablauf pruefen` | Tests (pytest) und Code-Prüfung (ruff) lokal |
 | `.\ablauf test` | Tests und ruff – nur wenn grün: committen (fragt nach neuen Dateien und einem Satz), pushen, PR nach `test` anlegen und mergen, per ssh `deploy.sh` im Testordner, Update-Notiz in Obsidian |
@@ -135,7 +135,12 @@ Ordner auf dem falschen Branch steht oder der Stand nicht einfach vorgespult wer
 
 ## Erstmalig: GitHub-Repo verbinden
 
-1. Auf github.com in der Organisation **actago** das Repository **docutago-web** anlegen –
+Der Code liegt vorerst im Repo **actago-Daniel/docutago-web** (privat). Ein späterer Umzug in die
+Organisation **actago** heißt: Repo dort anlegen, `git remote set-url origin …` am PC, auf dem Server
+in beiden Ordnern ebenfalls `git remote set-url origin …`, Deploy Key im neuen Repo eintragen und
+`$Repo` in `werkzeuge\ablauf.ps1` anpassen.
+
+1. Auf github.com das Repository **docutago-web** anlegen –
    **leer** (ohne README, ohne .gitignore, ohne Lizenz), privat.
 2. Im Projektordner: `.\ablauf erstmalig`
 3. Im Repo unter *Settings → Branches* optional `main` und `test` schützen
@@ -181,8 +186,8 @@ Prüfen: `ssh -T github-docutago-web` → „successfully authenticated“.
 ```bash
 sudo mkdir -p /opt/docutago-web /opt/docutago-web-test
 sudo chown $USER: /opt/docutago-web /opt/docutago-web-test
-git clone -b main git@github-docutago-web:actago/docutago-web.git /opt/docutago-web
-git clone -b test git@github-docutago-web:actago/docutago-web.git /opt/docutago-web-test
+git clone -b main git@github-docutago-web:actago-Daniel/docutago-web.git /opt/docutago-web
+git clone -b test git@github-docutago-web:actago-Daniel/docutago-web.git /opt/docutago-web-test
 ```
 
 **4. Von der Systemadministration**

@@ -84,8 +84,8 @@ if [ ! -f infisical-zugang ]; then
     gruen "  infisical-zugang angelegt (Rechte 600)."
     echo
     rot "Jetzt bitte den Zugang eintragen, bevor es weitergeht:"
-    echo "    INFISICAL_DOMAIN, INFISICAL_PROJECT_ID,"
     echo "    INFISICAL_UNIVERSAL_AUTH_CLIENT_ID und _SECRET der Machine Identity für $INF_UMGEBUNG"
+    echo "    (Adresse und Projekt-ID sind schon eingetragen)"
     echo
     echo "    nano infisical-zugang   und danach dieses Skript erneut starten."
     exit 0
@@ -100,7 +100,14 @@ if [ "$INFISICAL_ENV" != "$INF_UMGEBUNG" ]; then
 fi
 gruen "  Anmeldung ok: $INF_DOMAIN, Umgebung $INFISICAL_ENV"
 
-vorhanden="$(infisical_namen /)"
+if ! export_ausgabe="$(infisical_export / 2>&1)"; then
+    rot "Die Werte im Ordner / konnten nicht gelesen werden. Meldung von Infisical (Werte ausgeblendet):"
+    printf '%s\n' "$export_ausgabe" | tail -n 5 | sed 's/^\([A-Za-z_][A-Za-z0-9_]*\)=.*/\1=***/'
+    echo "  Bei „403 Forbidden“: Die Machine Identity ist dem Projekt Docutago noch nicht zugeordnet"
+    echo "  (Projekt → Access Control → Machine Identities → Add Identity, Rolle Viewer)."
+    exit 1
+fi
+vorhanden="$(printf '%s\n' "$export_ausgabe" | sed -n 's/^\([A-Za-z_][A-Za-z0-9_]*\)=.*/\1/p')"
 fehlt=""
 while read -r ordner name umgebungen art _; do
     case "$ordner" in "#"*|"") continue ;; esac

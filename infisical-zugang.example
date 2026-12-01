@@ -11,11 +11,11 @@
 #    /opt/docutago-web-test  → INFISICAL_ENV=staging
 # =====================================================================
 
-# Adresse eurer Infisical-Instanz (wie im Browser, ohne /api)
-INFISICAL_DOMAIN=https://INFISICAL-ADRESSE
+# Adresse der Infisical-Instanz (wie im Browser, ohne /api)
+INFISICAL_DOMAIN=https://intern-infisical.actago.de
 
-# Projekt-ID des Infisical-Projekts „docutago-web“ (Projekteinstellungen)
-INFISICAL_PROJECT_ID=
+# Projekt-ID des Infisical-Projekts „Docutago“
+INFISICAL_PROJECT_ID=0b8a8148-2b3d-451b-ac4d-0729dd809bdd
 
 # prod (Live) oder staging (Test)
 INFISICAL_ENV=prod

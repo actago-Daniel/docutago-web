@@ -10,15 +10,15 @@ Ablauf:
      es wird keine Datei geschrieben
   2. startet die Web-App auf http://127.0.0.1:8000
 
-Einmalig nötig:  winget install infisical   und   infisical login
-(bei selbst betriebenem Infisical:  infisical login --domain https://<adresse>)
+Einmalig nötig:  winget install infisical   und
+                 infisical login --domain https://intern-infisical.actago.de
 
 Ohne Infisical-CLI oder ohne Login startet die App trotzdem – dann ohne
 Zoho-Client, mit der lokalen Test-Anmeldung.
 
 Umgebungsvariablen (optional):
   INFISICAL_LOKAL_ENV   andere Infisical-Umgebung als dev
-  INFISICAL_DOMAIN      Adresse eines selbst betriebenen Infisical
+  INFISICAL_DOMAIN      andere Infisical-Adresse (Standard https://intern-infisical.actago.de)
   DOCUTAGO_PORT         anderer Port als 8000
 """
 
@@ -32,6 +32,7 @@ import sys
 from pathlib import Path
 
 PROJEKT = Path(__file__).resolve().parent.parent
+INFISICAL_STANDARD = "https://intern-infisical.actago.de"
 
 
 def hinweis(text: str) -> None:
@@ -67,8 +68,7 @@ def werte_holen() -> dict[str, str]:
         return {}
     umgebung = os.environ.get("INFISICAL_LOKAL_ENV", "dev")
     aufruf = befehl + ["export", f"--env={umgebung}", f"--projectId={pid}", "--format=json"]
-    if os.environ.get("INFISICAL_DOMAIN"):
-        aufruf.append(f"--domain={os.environ['INFISICAL_DOMAIN']}")
+    aufruf.append(f"--domain={os.environ.get('INFISICAL_DOMAIN', INFISICAL_STANDARD)}")
     try:
         erg = subprocess.run(aufruf, cwd=PROJEKT, capture_output=True, text=True, timeout=60,
                              env={**os.environ, "INFISICAL_DISABLE_UPDATE_CHECK": "true"})
@@ -78,7 +78,7 @@ def werte_holen() -> dict[str, str]:
     if erg.returncode != 0:
         meldung = (erg.stderr or erg.stdout).strip().splitlines()[-1:] or ["?"]
         hinweis(f"Infisical: {meldung[0]}")
-        hinweis("Angemeldet? Einmalig:  infisical login  – Start ohne Werte, Test-Anmeldung.")
+        hinweis(f"Angemeldet? Einmalig:  infisical login --domain {INFISICAL_STANDARD}  – Start ohne Werte, Test-Anmeldung.")
         return {}
     try:
         daten = json.loads(erg.stdout)
