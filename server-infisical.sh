@@ -43,7 +43,9 @@ infisical_vorbereiten() {
     [ -n "$INF_TOKEN" ] || infisical_abbruch "Anmeldung bei Infisical ($INFISICAL_DOMAIN) fehlgeschlagen.
     Prüfen: Adresse, Client ID/Secret der Machine Identity, ist sie dem Projekt zugeordnet?"
 
-    if infisical secrets-manager --help >/dev/null 2>&1; then
+    # Neuere CLI: „infisical secrets-manager export“, ältere: „infisical export“.
+    # Nur wenn „export“ dort wirklich als Unterbefehl aufgeführt ist, sonst der alte Befehl.
+    if infisical secrets-manager --help 2>/dev/null | grep -qE '^[[:space:]]+export[[:space:]]'; then
         INF_CLI=(infisical secrets-manager)
     else
         INF_CLI=(infisical)

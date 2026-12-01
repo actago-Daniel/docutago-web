@@ -42,8 +42,9 @@ if [ -z "$token" ]; then
     exit 1
 fi
 
-# Neuere CLI: „infisical secrets-manager run“, ältere: „infisical run“
-if infisical secrets-manager --help >/dev/null 2>&1; then
+# Neuere CLI: „infisical secrets-manager run“, ältere: „infisical run“.
+# Nur wenn „run“ dort wirklich als Unterbefehl aufgeführt ist, sonst der alte Befehl.
+if infisical secrets-manager --help 2>/dev/null | grep -qE '^[[:space:]]+run[[:space:]]'; then
     cli=(infisical secrets-manager)
 else
     cli=(infisical)

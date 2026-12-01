@@ -43,9 +43,11 @@ def infisical_befehl() -> list[str] | None:
     exe = shutil.which("infisical")
     if not exe:
         return None
-    # Neuere CLI: „infisical secrets-manager export“, ältere: „infisical export“
+    # Neuere CLI: „infisical secrets-manager export“, ältere: „infisical export“.
+    # Nur wenn „export“ dort wirklich als Unterbefehl aufgeführt ist, sonst der alte Befehl.
     neu = subprocess.run([exe, "secrets-manager", "--help"], capture_output=True, text=True, timeout=30)
-    return [exe, "secrets-manager"] if neu.returncode == 0 else [exe]
+    hat_export = neu.returncode == 0 and any(z.split()[:1] == ["export"] for z in neu.stdout.splitlines() if z.startswith(" "))
+    return [exe, "secrets-manager"] if hat_export else [exe]
 
 
 def projekt_id() -> str:
