@@ -277,7 +277,31 @@ Adresse endet auf `@actago.de`.
 Scopes im Gerüst: `AaaServer.profile.Read,ZohoCRM.users.READ` (über
 `DOCUTAGO_ZOHO_SCOPES` änderbar). Die vollständige Scope-Liste kommt in Phase 3.
 
-## Tests
+## Rechte aus dem Admin-Panel (P0-02a)
+
+Wer was darf, steht nur im Admin-Panel (https://intern-admin-panel.actago.de, Projekt
+„Docutago“, Projekt-ID `7bd1e225-75d0-46dd-a07d-f92cbf152d9c`). `web/app/rechte.py` fragt bei der
+Anmeldung und bei jedem geschützten Zugriff
+`GET /api/permissions/effective?email=…&projectId=…` mit dem Schlüssel `AP_ACCESS_KEY` aus
+Infisical (je Umgebung ein eigener Schlüssel aus dem Reiter „Schnittstelle“).
+
+| View-Key | Lesen | Bearbeiten | Verwalten |
+| --- | --- | --- | --- |
+| `docutago` | anmelden, Startseite | Aufträge (Jobs) starten | – |
+| `qualitago` | Prüfergebnisse ansehen | abhaken | – |
+| `dokumentenabgleich` | Ergebnisse ansehen | Abgleich durchführen | – |
+| `ordnerstruktur` | Plan ansehen | anlegen/ausrollen | auch löschen |
+| `verwaltung` | – | – | Aufträge aller Nutzer, Wartung |
+
+- Ohne `docutago` (mindestens lesen) ist keine Anmeldung möglich.
+- Die Antwort wird 10 Sekunden zwischengespeichert, ein Entzug wirkt also spätestens nach 10 s.
+- Ist das Panel nicht erreichbar, gibt es keinen Zugriff (Seite „Rechteprüfung nicht möglich“, 503).
+- 404 vom Panel = Person dort nicht angelegt → Meldung an die Person.
+- Lokal ohne `AP_ACCESS_KEY` gelten alle Rechte (nur `DOCUTAGO_ENV=dev`). Test und Live starten ohne
+  Schlüssel nicht.
+- Die Views im Panel anlegen (Tab Views → Neue View, Key genau wie oben) oder die Liste für das
+  Skript `projekt:anlegen` erzeugen: `python -m web.app.rechte`
+
 
 ```powershell
 python -m pytest
@@ -310,11 +334,12 @@ sobald es `web/app/<modul>/` gibt.
 | --- | --- |
 | `web/app/main.py` | Routen: Anmeldung (Zoho und Test), Startseite, Test-Job, Job-Status, /health |
 | `web/app/zoho_oauth.py` | Zoho-OAuth: Weiterleitung, `state`, Code-Tausch, Benutzer prüfen |
+| `web/app/rechte.py` | Rechte aus dem Admin-Panel: Views, Abfrage, Zwischenspeicher, Stufen |
 | `web/app/settings.py` | Einstellungen aus Umgebungsvariablen (`DOCUTAGO_…`, `POSTGRES_PASSWORD`), befüllt aus Infisical |
 | `web/app/jobs.py` | Hintergrundjobs (laufen im Worker) |
 | `web/app/templates/` | Seiten (Jinja2), HTMX; Balken „TESTUMGEBUNG“ in `base.html` |
 | `web/app/static/htmx.min.js` | HTMX 1.9.12, lokal statt aus dem Internet geladen |
-| `web/tests/` | Tests (Zoho-Login, Basis) |
+| `web/tests/` | Tests (Zoho-Login, Rechte, Basis) |
 | `deploy/Dockerfile` | ein Image für web und worker (lokal und Server), mit Infisical-CLI |
 | `deploy/Dockerfile.db` | PostgreSQL mit Kennwort aus Infisical (nur Server) |
 | `deploy/mit-infisical.sh` | Start im Container: Anmeldung als Machine Identity, dann `infisical run` |
@@ -336,7 +361,6 @@ sobald es `web/app/<modul>/` gibt.
 
 ## Bewusst noch nicht drin
 
-Token-Speicher mit Verschlüsselung und Refresh-Token (Plan 4.3), Rechte aus dem
-Admin-Panel (P0-02a), DRACOON-Verbindung, CSRF-Token für Formulare, Sitzungen in
+Token-Speicher mit Verschlüsselung und Refresh-Token (Plan 4.3), DRACOON-Verbindung, CSRF-Token für Formulare, Sitzungen in
 der Datenbank, Job-Tabelle und Datenbank-Migrationen, Überwachung mit Uptime Kuma/ntfy (E14),
 Fachmodule.

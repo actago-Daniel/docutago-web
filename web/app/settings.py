@@ -56,12 +56,27 @@ class Settings(BaseSettings):
     zoho_state_max_age_s: int = 600  # so lange darf die Anmeldung bei Zoho dauern
     http_timeout_s: int = 15
 
+    # Rechte aus dem Admin-Panel (web/app/rechte.py). Der Schlüssel kommt aus Infisical
+    # (AP_ACCESS_KEY, je Umgebung ein eigener), die Projekt-ID ist kein Geheimnis.
+    admin_panel_api_url: str = "https://intern-admin-panel.actago.de/api"
+    admin_panel_api_key: SecretStr = Field(
+        default=SecretStr(""),
+        validation_alias=AliasChoices("AP_ACCESS_KEY", "DOCUTAGO_ADMIN_PANEL_API_KEY"),
+    )
+    admin_panel_project_id: str = "7bd1e225-75d0-46dd-a07d-f92cbf152d9c"
+    admin_panel_cache_s: int = 10  # länger verzögert jeden Entzug (Anleitung)
+    admin_panel_timeout_s: int = 5
+
     @property
     def datenbank_url(self) -> str:
         if self.database_url:
             return self.database_url
         passwort = quote(self.db_passwort.get_secret_value(), safe="")
         return f"postgresql://{quote(self.db_user, safe='')}:{passwort}@{self.db_host}:{self.db_port}/{self.db_name}"
+
+    @property
+    def admin_panel_aktiv(self) -> bool:
+        return bool(self.admin_panel_api_key.get_secret_value())
 
     @property
     def zoho_login_enabled(self) -> bool:
@@ -86,6 +101,8 @@ def pruefen(cfg: Settings) -> None:
         fehler.append("DOCUTAGO_ZOHO_CLIENT_ID / DOCUTAGO_ZOHO_CLIENT_SECRET")
     if not cfg.zoho_redirect_uri.startswith("https://"):
         fehler.append("DOCUTAGO_ZOHO_REDIRECT_URI (muss mit https:// beginnen)")
+    if not cfg.admin_panel_aktiv:
+        fehler.append("AP_ACCESS_KEY (Schlüssel für das Admin-Panel)")
     if fehler:
         raise RuntimeError(
             f"In Infisical ({cfg.env}) fehlen oder sind ungültig: {', '.join(fehler)} – siehe deploy/infisical-schluessel.txt"

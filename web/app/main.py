@@ -4,6 +4,8 @@ Zeigt, dass die Bausteine der Zielarchitektur zusammenspielen:
 - FastAPI mit serverseitig gerenderten Seiten (Jinja2) und HTMX
 - Anmeldung über Zoho-OAuth mit Sitzung (P1-07b, Plan 4.1); die Test-Anmeldung
   gibt es nur noch lokal, solange kein Zoho-Client eingetragen ist
+- Rechte aus dem Admin-Panel (P0-02a, web/app/rechte.py): bei der Anmeldung und bei
+  jedem geschützten Zugriff, Stufe lesen < bearbeiten < verwalten
 - PostgreSQL und redis (Prüfung unter /health)
 - Hintergrundjob über redis/RQ mit Fortschrittsanzeige
 
@@ -13,6 +15,7 @@ sie im Thread-Pool aus, blockierende Aufrufe halten so nicht den ganzen Server a
 
 from __future__ import annotations
 
+import html
 import logging
 from pathlib import Path
 
@@ -27,7 +30,7 @@ from rq.exceptions import NoSuchJobError
 from rq.job import Job
 from starlette.middleware.sessions import SessionMiddleware
 
-from . import zoho_oauth
+from . import rechte, zoho_oauth
 from .jobs import demo_job
 from .settings import settings
 
@@ -50,6 +53,67 @@ templates.env.globals["umgebung"] = lambda: settings.env
 redis_conn = redis.Redis.from_url(settings.redis_url, socket_connect_timeout=3, socket_timeout=5)
 queue_fast = Queue("schnell", connection=redis_conn)
 
+VIEW_NAMEN = {v.key: v.label for v in rechte.VIEWS}
+
+
+# ---------------------------------------------------------------- Rechte
+
+class KeinZugriff(Exception):
+    """Wird zur Seite „Kein Zugriff“ (403) bzw. „Rechteprüfung nicht möglich“ (503)."""
+
+    def __init__(self, status: int, titel: str, text: str):
+        super().__init__(text)
+        self.status, self.titel, self.text = status, titel, text
+
+
+@app.exception_handler(KeinZugriff)
+def kein_zugriff_seite(request: Request, exc: KeinZugriff):
+    if request.headers.get("HX-Request"):  # HTMX-Anfrage: nur eine Meldung statt ganzer Seite
+        return HTMLResponse(f'<p class="fehler">{html.escape(exc.text)}</p>', status_code=exc.status)
+    return templates.TemplateResponse(
+        request, "kein_zugriff.html",
+        {"user": current_user(request), "titel": exc.titel, "text": exc.text},
+        status_code=exc.status,
+    )
+
+
+def rechte_holen(email: str) -> dict[str, str]:
+    """Rechte aus dem Panel; Fehler werden zu KeinZugriff (geschlossen ausfallen)."""
+    try:
+        return rechte.rechte_von(email, settings)
+    except rechte.PersonUnbekannt as exc:
+        raise KeinZugriff(403, "Kein Zugriff", str(exc)) from exc
+    except rechte.PanelNichtErreichbar as exc:
+        raise KeinZugriff(503, "Rechteprüfung nicht möglich",
+                          f"{exc} Ohne Rechteprüfung gibt es keinen Zugriff – bitte später erneut versuchen.") from exc
+
+
+def recht_fehlt_text(view: str, stufe: str) -> str:
+    return (f"Dir fehlt im Admin-Panel das Recht „{VIEW_NAMEN.get(view, view)}“ "
+            f"(mindestens „{stufe}“). Bitte bei der Verwaltung anfragen.")
+
+
+def pruefe_recht(request: Request, view: str, stufe: str = "lesen") -> tuple[dict, dict[str, str]]:
+    """Angemeldet und Recht vorhanden? Gibt (Benutzer, Rechte) zurück."""
+    user = require_user(request)
+    vorhanden = rechte_holen(user["email"])
+    if not rechte.darf(vorhanden, view, stufe):
+        raise KeinZugriff(403, "Kein Zugriff", recht_fehlt_text(view, stufe))
+    return user, vorhanden
+
+
+def anmelden_erlaubt(email: str) -> str | None:
+    """Prüfung bei der Anmeldung. None = erlaubt, sonst Fehlermeldung für die Login-Seite."""
+    try:
+        vorhanden = rechte.rechte_von(email, settings)
+    except rechte.RechteFehler as exc:
+        return str(exc)
+    if not rechte.darf(vorhanden, "docutago", "lesen"):
+        return recht_fehlt_text("docutago", "lesen")
+    return None
+
+
+# ---------------------------------------------------------------- Hilfen
 
 def current_user(request: Request) -> dict | None:
     return request.session.get("user")
@@ -94,10 +158,16 @@ def health() -> JSONResponse:
 
 @app.get("/", response_class=HTMLResponse)
 def index(request: Request):
-    user = current_user(request)
-    if not user:
+    if not current_user(request):
         return RedirectResponse("/login", status_code=303)
-    return templates.TemplateResponse(request, "index.html", {"user": user})
+    user, vorhanden = pruefe_recht(request, "docutago", "lesen")
+    meine_rechte = [(v.label, vorhanden[v.key]) for v in rechte.VIEWS if v.key in vorhanden]
+    return templates.TemplateResponse(request, "index.html", {
+        "user": user,
+        "meine_rechte": meine_rechte,
+        "darf_jobs": rechte.darf(vorhanden, "docutago", "bearbeiten"),
+        "panel_aktiv": settings.admin_panel_aktiv,
+    })
 
 
 # ---------------------------------------------------------------- Anmeldung
@@ -115,6 +185,9 @@ def login(request: Request, email: str = Form(...)):
     email = email.strip().lower()
     if not email.endswith("@" + settings.allowed_domain):
         return render_login(request, f"Nur Adressen @{settings.allowed_domain} sind erlaubt.", 400)
+    fehler = anmelden_erlaubt(email)
+    if fehler:
+        return render_login(request, fehler, 403)
     request.session.clear()  # keine alte Sitzung weiterverwenden
     request.session["user"] = {"email": email, "name": email.split("@")[0], "quelle": "test"}
     return RedirectResponse("/", status_code=303)
@@ -158,8 +231,13 @@ def zoho_callback(
         LOGGER.warning("Zoho-Login fehlgeschlagen: %s", exc)
         return render_login(request, str(exc), 400)
 
+    # Rechte aus dem Admin-Panel: ohne „Docutago“ (lesen) keine Anmeldung
+    fehler = anmelden_erlaubt(user.email)
+    if fehler:
+        LOGGER.info("Zoho-Login ohne Recht abgewiesen: %s", user.email)
+        return render_login(request, fehler, 403)
+
     # Gerüst: Access-Token wird nicht gespeichert und läuft nach einer Stunde ab.
-    # Rechte aus dem Admin-Panel (P0-02a) kommen hier später dazu.
     request.session.clear()  # neue Sitzung nach dem Login (Schutz vor Session Fixation)
     request.session["user"] = {
         "email": user.email,
@@ -182,7 +260,7 @@ def logout(request: Request):
 
 @app.post("/jobs/demo", response_class=HTMLResponse)
 def start_demo_job(request: Request):
-    user = require_user(request)
+    user, _ = pruefe_recht(request, "docutago", "bearbeiten")
     job = queue_fast.enqueue(demo_job, 10, job_timeout=60, meta={"user": user["email"]})
     return templates.TemplateResponse(request, "job.html", {"job_id": job.id, "progress": 0,
                                                             "text": "wartet auf den Worker …",
@@ -191,7 +269,7 @@ def start_demo_job(request: Request):
 
 @app.get("/jobs/{job_id}", response_class=HTMLResponse)
 def job_status(request: Request, job_id: str):
-    user = require_user(request)
+    user, _ = pruefe_recht(request, "docutago", "lesen")
     try:
         job = Job.fetch(job_id, connection=redis_conn)
     except NoSuchJobError:

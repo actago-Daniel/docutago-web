@@ -67,8 +67,8 @@ STUFE_NAME = {"test": "Test", "live": "Live", "lokal": "Lokal"}
 MODULE = {
     "basis": ("Basis und Plattform",
               "Gerüst der Web-App: FastAPI, Sitzung, Startseite, Einstellungen, Hintergrundjobs, /health."),
-    "anmeldung": ("Anmeldung (Zoho)",
-                  "Login über Zoho-OAuth (Plan 4.1), später Rechte aus dem Admin-Panel (P0-02a)."),
+    "anmeldung": ("Anmeldung und Rechte",
+                  "Login über Zoho-OAuth (Plan 4.1) und Rechte aus dem Admin-Panel (P0-02a)."),
     "betrieb": ("Betrieb und Ablauf",
                 "Docker, Caddy, Live/Test auf dem Server, deploy.sh, install-linux.sh, backup.sh, ablauf."),
     "qualitago": ("Qualitago", "Qualitago im Web inkl. Nachtlauf (P4)."),
@@ -81,6 +81,9 @@ MODULE = {
 # Dateien, deren Modul sich nicht aus dem Ordner ergibt
 DATEI_MODUL = {
     "web/app/zoho_oauth.py": "anmeldung",
+    "web/app/rechte.py": "anmeldung",
+    "web/app/templates/kein_zugriff.html": "anmeldung",
+    "web/tests/test_rechte.py": "anmeldung",
     "web/app/templates/login.html": "anmeldung",
     "web/tests/test_zoho_login.py": "anmeldung",
 }

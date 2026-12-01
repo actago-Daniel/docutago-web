@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block kopf %}
+{% if user %}
+<form method="post" action="/logout"><span class="hinweis">{{ user.email }}</span> <button type="submit">Abmelden</button></form>
+{% endif %}
+{% endblock %}
+{% block inhalt %}
+<h1>{{ titel }}</h1>
+<p class="fehler">{{ text }}</p>
+<p class="hinweis">Rechte für Docutago werden im Admin-Panel vergeben (https://intern-admin-panel.actago.de).</p>
+<p><a href="/">Erneut versuchen</a></p>
+{% endblock %}
