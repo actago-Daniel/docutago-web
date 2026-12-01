@@ -2,7 +2,7 @@
 # =====================================================================
 #  Docutago Web – Sicherung der LIVE-Datenbank (nur /opt/docutago-web)
 #
-#      ./backup.sh                          jetzt sichern (ruft deploy.sh auch selbst auf)
+#      ./backup.sh                          jetzt sichern (deploy.sh ruft es vor jedem Live-Update auf)
 #      ./backup.sh --liste                  vorhandene Sicherungen zeigen
 #      ./backup.sh --schluessel-erzeugen    Schlüsselpaar für die Verschlüsselung anlegen
 #      ./backup.sh --einrichten             jede Nacht um 01:30 Uhr sichern (crontab)
@@ -10,18 +10,21 @@
 #
 #  Je Lauf zwei Dateien in sicherungen/ (STEMPEL = JJJJ-MM-TT_HHMM):
 #      db-STEMPEL.dump[.age]        PostgreSQL (pg_dump, Custom-Format)
-#      konfig-STEMPEL.tar.gz[.age]  .env und Zertifikat
+#      konfig-STEMPEL.tar.gz[.age]  infisical-zugang und Zertifikat
 #
-#  Verschlüsselung mit age: Auf dem Server liegt nur der ÖFFENTLICHE Schlüssel
-#  (BACKUP_EMPFAENGER in der .env). Der private Schlüssel gehört in den
-#  Passwort-Tresor und wird nur zum Zurückspielen gebraucht. Ohne
+#  Verschlüsselung mit age: Nur der ÖFFENTLICHE Schlüssel steht in Infisical
+#  (prod, Ordner /server, BACKUP_EMPFAENGER). Der private Schlüssel gehört in
+#  den Passwort-Tresor und wird nur zum Zurückspielen gebraucht. Ohne
 #  BACKUP_EMPFAENGER wird unverschlüsselt gesichert (mit Warnung).
 #
-#  Einstellungen in der .env: BACKUP_EMPFAENGER, BACKUP_TAGE (30),
-#  BACKUP_EXTERN (eingehängter Ordner oder benutzer@host:/pfad, P0-08).
+#  Einstellungen in Infisical (prod, Ordner /server): BACKUP_EMPFAENGER,
+#  BACKUP_TAGE (30), BACKUP_EXTERN (eingehängter Ordner oder benutzer@host:/pfad, P0-08).
+#  Die Geheimnisse der App selbst liegen in Infisical und werden dort gesichert.
 # =====================================================================
 set -euo pipefail
 cd "$(dirname "$0")"
+# shellcheck source=server-infisical.sh
+. ./server-infisical.sh
 
 ZIEL="sicherungen"
 DB_CONTAINER="docutago-web-db"
@@ -29,15 +32,23 @@ PROTOKOLL="$ZIEL/backup.log"
 
 melde()   { printf '\n== %s\n' "$*"; }
 abbruch() { printf '\nABBRUCH: %s\n' "$*" >&2; exit 1; }
-wert()    { grep -E "^$1=" .env 2>/dev/null | tail -1 | cut -d= -f2- | tr -d '"' || true; }
 log()     { mkdir -p "$ZIEL"; printf '%s %s\n' "$(date '+%F %T')" "$*" >> "$PROTOKOLL"; }
 
-[ -f .env.test ] && abbruch "Das ist die Testumgebung – gesichert wird nur Live (/opt/docutago-web)."
-[ -f .env ] || abbruch "Die .env fehlt – hier ist keine Live-Installation."
+case "$(basename "$(pwd)")" in
+    *-test) abbruch "Das ist die Testumgebung – gesichert wird nur Live (/opt/docutago-web)." ;;
+esac
+[ -f infisical-zugang ] || abbruch "infisical-zugang fehlt – hier ist keine eingerichtete Live-Installation."
 
-EMPFAENGER="$(wert BACKUP_EMPFAENGER)"
-TAGE="$(wert BACKUP_TAGE)"; TAGE="${TAGE:-30}"
-EXTERN="$(wert BACKUP_EXTERN)"
+# Einstellungen aus Infisical (prod, Ordner /server). Bei --liste nicht nötig.
+EMPFAENGER=""; TAGE="30"; EXTERN=""
+if [ "${1:-}" != "--liste" ]; then
+    # bricht mit Meldung ab, wenn Infisical nicht erreichbar ist (Cron: steht in backup.log)
+    infisical_vorbereiten
+    server_werte_laden >/dev/null
+    EMPFAENGER="${BACKUP_EMPFAENGER:-}"
+    TAGE="${BACKUP_TAGE:-30}"
+    EXTERN="${BACKUP_EXTERN:-}"
+fi
 
 verschluesseln() {
     # liest stdin, schreibt nach $1 (mit .age, wenn ein Schlüssel eingetragen ist)
@@ -65,9 +76,9 @@ sichern() {
     [ -s "$db_datei" ] || abbruch "Die Datenbanksicherung ist leer."
     echo "   $db_datei ($(du -h "$db_datei" | cut -f1))"
 
-    melde "Konfiguration sichern (.env, Zertifikat)"
-    certdir="$(wert CERT_DIR)"; certdir="${certdir:-.}"
-    dateien=(.env)
+    melde "Konfiguration sichern (infisical-zugang, Zertifikat)"
+    certdir="${CERT_DIR:-.}"
+    dateien=(infisical-zugang)
     for d in "$certdir/fullchain.pem" "$certdir/privkey.pem"; do [ -r "$d" ] && dateien+=("$d"); done
     konfig_datei="$(tar czf - "${dateien[@]}" 2>/dev/null | verschluesseln "$ZIEL/konfig-$stempel.tar.gz")"
     echo "   $konfig_datei"
@@ -99,7 +110,7 @@ liste() {
 
 schluessel_erzeugen() {
     command -v age-keygen >/dev/null 2>&1 || abbruch "age fehlt:  sudo apt install age"
-    [ -z "$EMPFAENGER" ] || abbruch "BACKUP_EMPFAENGER ist schon gesetzt. Neuen Schlüssel nur bewusst: Zeile in der .env leeren."
+    [ -z "$EMPFAENGER" ] || abbruch "BACKUP_EMPFAENGER ist in Infisical schon gesetzt. Neuen Schlüssel nur bewusst: Wert dort erst löschen."
     privat="$(age-keygen 2>/dev/null)"
     oeffentlich="$(printf '%s\n' "$privat" | age-keygen -y)"
     echo
@@ -110,16 +121,16 @@ schluessel_erzeugen() {
     read -r -p "Zur Probe den privaten Schlüssel aus dem Tresor wieder einfügen: " probe
     [ "$(printf '%s\n' "$probe" | age-keygen -y 2>/dev/null || true)" = "$oeffentlich" ] \
         || abbruch "Der eingefügte Schlüssel passt nicht – nichts eingetragen. Bitte erneut starten."
-    if grep -q '^BACKUP_EMPFAENGER=' .env; then
-        sed -i "s|^BACKUP_EMPFAENGER=.*|BACKUP_EMPFAENGER=$oeffentlich|" .env
-    else
-        echo "BACKUP_EMPFAENGER=$oeffentlich" >> .env
-    fi
-    echo "Öffentlicher Schlüssel in der .env eingetragen: $oeffentlich"
+    echo
+    echo "Passt. Jetzt in Infisical eintragen (Umgebung prod, Ordner /server):"
+    echo
+    echo "    BACKUP_EMPFAENGER = $oeffentlich"
+    echo
+    echo "Danach:  bash backup.sh   (erste verschlüsselte Sicherung)"
 }
 
 einrichten() {
-    zeile="30 1 * * * cd $(pwd) && ./backup.sh >> $(pwd)/$PROTOKOLL 2>&1"
+    zeile="30 1 * * * cd $(pwd) && bash ./backup.sh >> $(pwd)/$PROTOKOLL 2>&1"
     if ! command -v crontab >/dev/null 2>&1; then
         echo "crontab fehlt. Alternativ als systemd-Timer einrichten, der täglich ausführt:"
         echo "    $zeile"

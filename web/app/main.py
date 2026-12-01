@@ -80,7 +80,7 @@ def health() -> JSONResponse:
     """Für Uptime Kuma: 200 nur, wenn Datenbank und redis erreichbar sind."""
     status = {"datenbank": False, "redis": False}
     try:
-        with psycopg.connect(settings.database_url, connect_timeout=3) as conn:
+        with psycopg.connect(settings.datenbank_url, connect_timeout=3) as conn:
             conn.execute("SELECT 1")
         status["datenbank"] = True
     except Exception:

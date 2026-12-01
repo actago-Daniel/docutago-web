@@ -1,30 +1,49 @@
 """Einstellungen der Web-App, gelesen aus Umgebungsvariablen (Präfix DOCUTAGO_).
 
-Lokal kommen die Werte aus der Datei .env im Projektordner (Vorlage: .env.example,
-.env steht in .gitignore). Umgebungsvariablen gehen vor der .env, so setzt Docker
-Compose im Container die Adressen von Datenbank und redis selbst.
-Auf Staging und Produktion kommen alle Werte aus Infisical (E13); dort ist die
-Test-Anmeldung aus.
+Alle Werte kommen aus Infisical (Projekt „docutago-web“, Umgebungen dev,
+staging, prod) – es gibt keine .env-Datei mehr:
+  * Server: Die Container starten über deploy/mit-infisical.sh, das die Werte
+    als Umgebungsvariablen in den Prozess gibt (nur im Speicher).
+  * Lokal:  werkzeuge/start_lokal.py (PyCharm „Docutago Web“) holt die
+    dev-Werte mit deinem Infisical-Login.
+Welche Werte es gibt: deploy/infisical-schluessel.txt
+
+Ohne Werte (lokal, nicht angemeldet) startet die App mit Entwicklungs-
+Standardwerten und der Test-Anmeldung.
 """
 
 from __future__ import annotations
 
-from pydantic import SecretStr
+from urllib.parse import quote
+
+from pydantic import AliasChoices, Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 DEV_SECRET = "nur-lokal-nicht-verwenden"
+DEV_DB_PASSWORT = "docutago-dev"
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_prefix="DOCUTAGO_", env_file=".env", extra="ignore")
+    model_config = SettingsConfigDict(env_prefix="DOCUTAGO_", extra="ignore", populate_by_name=True)
 
     env: str = "dev"  # dev | staging | production
-    # Standard = Start aus PyCharm (Dienste in Docker, Ports auf 127.0.0.1)
-    database_url: str = "postgresql://docutago:docutago-dev@127.0.0.1:5432/docutago"
-    redis_url: str = "redis://127.0.0.1:6379/0"
     session_secret: str = DEV_SECRET
     session_max_age_s: int = 8 * 3600
     allowed_domain: str = "actago.de"
+
+    # Datenbank: Host kommt aus Compose (db bzw. db-test), das Kennwort aus
+    # Infisical (POSTGRES_PASSWORD – derselbe Wert, mit dem der db-Container startet).
+    # DOCUTAGO_DATABASE_URL überschreibt alles (nur für Sonderfälle).
+    database_url: str = ""
+    db_host: str = "127.0.0.1"
+    db_port: int = 5432
+    db_name: str = "docutago"
+    db_user: str = "docutago"
+    db_passwort: SecretStr = Field(
+        default=SecretStr(DEV_DB_PASSWORT),
+        validation_alias=AliasChoices("POSTGRES_PASSWORD", "DOCUTAGO_DB_PASSWORT"),
+    )
+    redis_url: str = "redis://127.0.0.1:6379/0"
 
     # Zoho-OAuth (Client-Typ "Server-based Applications" in der API Console, Rechenzentrum EU)
     zoho_client_id: str = ""
@@ -38,20 +57,40 @@ class Settings(BaseSettings):
     http_timeout_s: int = 15
 
     @property
+    def datenbank_url(self) -> str:
+        if self.database_url:
+            return self.database_url
+        passwort = quote(self.db_passwort.get_secret_value(), safe="")
+        return f"postgresql://{quote(self.db_user, safe='')}:{passwort}@{self.db_host}:{self.db_port}/{self.db_name}"
+
+    @property
     def zoho_login_enabled(self) -> bool:
         return bool(self.zoho_client_id and self.zoho_client_secret.get_secret_value())
 
     @property
     def dev_login_enabled(self) -> bool:
-        """Test-Anmeldung nur lokal und nur, solange kein Zoho-Client eingetragen ist (.env)."""
+        """Test-Anmeldung nur lokal und nur, solange kein Zoho-Client eingetragen ist."""
         return self.env == "dev" and not self.zoho_login_enabled
 
 
-settings = Settings()
+def pruefen(cfg: Settings) -> None:
+    """Außerhalb der Entwicklung nicht mit Entwicklungswerten starten."""
+    if cfg.env == "dev":
+        return
+    fehler = []
+    if cfg.session_secret == DEV_SECRET:
+        fehler.append("DOCUTAGO_SESSION_SECRET")
+    if not cfg.database_url and cfg.db_passwort.get_secret_value() == DEV_DB_PASSWORT:
+        fehler.append("POSTGRES_PASSWORD")
+    if not cfg.zoho_login_enabled:
+        fehler.append("DOCUTAGO_ZOHO_CLIENT_ID / DOCUTAGO_ZOHO_CLIENT_SECRET")
+    if not cfg.zoho_redirect_uri.startswith("https://"):
+        fehler.append("DOCUTAGO_ZOHO_REDIRECT_URI (muss mit https:// beginnen)")
+    if fehler:
+        raise RuntimeError(
+            f"In Infisical ({cfg.env}) fehlen oder sind ungültig: {', '.join(fehler)} – siehe deploy/infisical-schluessel.txt"
+        )
 
-if settings.env != "dev" and settings.session_secret == DEV_SECRET:
-    raise RuntimeError("DOCUTAGO_SESSION_SECRET muss außerhalb der Entwicklung gesetzt sein.")
-if settings.env != "dev" and not settings.zoho_login_enabled:
-    raise RuntimeError("DOCUTAGO_ZOHO_CLIENT_ID und DOCUTAGO_ZOHO_CLIENT_SECRET müssen gesetzt sein.")
-if settings.env != "dev" and not settings.zoho_redirect_uri.startswith("https://"):
-    raise RuntimeError("DOCUTAGO_ZOHO_REDIRECT_URI muss außerhalb der Entwicklung mit https:// beginnen.")
+
+settings = Settings()
+pruefen(settings)

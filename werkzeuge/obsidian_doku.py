@@ -87,8 +87,9 @@ DATEI_MODUL = {
 # Endpunkte nach erstem Pfadteil (wenn die Route nicht in der Datei des Moduls steht)
 PFAD_MODUL = {"auth": "anmeldung", "login": "anmeldung", "logout": "anmeldung"}
 BETRIEB_DATEIEN = {"docker-compose.yml", "docker-compose.test.yml", "Caddyfile", "deploy.sh",
-                   "install-linux.sh", "backup.sh", "ablauf.cmd", "env-server.example",
-                   "env-test.example", ".gitattributes", ".dockerignore", ".gitignore"}
+                   "install-linux.sh", "backup.sh", "ablauf.cmd", "server-infisical.sh",
+                   "infisical-zugang.example", ".infisical.json", ".gitattributes", ".dockerignore",
+                   ".gitignore"}
 
 AUSSCHLUSS_ORDNER = {".git", ".venv", "venv", "__pycache__", ".idea", ".vscode", "sicherungen",
                      ".pytest_cache", ".ruff_cache", "node_modules", "static"}
@@ -286,13 +287,13 @@ def einstellungen_aus(projekt: Path) -> list:
                             namen.add("DOCUTAGO_" + e.target.id.upper())
         except SyntaxError:
             pass
-    for vorlage in (".env.example", "env-server.example", "env-test.example"):
-        p = projekt / vorlage
-        if p.exists():
-            for z in lesen(p).splitlines():
-                m = re.match(r"^([A-Z][A-Z0-9_]*)=", z.strip())
-                if m:
-                    namen.add(m.group(1))
+    # Werte in Infisical (nur die Namen) – deploy/infisical-schluessel.txt
+    liste = projekt / "deploy" / "infisical-schluessel.txt"
+    if liste.exists():
+        for z in lesen(liste).splitlines():
+            teile = z.split()
+            if len(teile) >= 2 and teile[0].startswith("/") and re.match(r"^[A-Z][A-Z0-9_]*$", teile[1]):
+                namen.add(teile[1])
     return sorted(namen)
 
 
@@ -526,7 +527,7 @@ def update_notiz_schreiben(v: Vault, stufe: str, zweig: str, commits: list, tite
             z.append(f"| {zeichen} | {e['methode']} | `{e['pfad']}` | {link(modul_name(e['modul']), tabelle=True)} "
                      f"| `{e['funktion']}`{text} |")
     if u["einstellungen"]:
-        z += ["", "## Einstellungen (.env)", ""] + [f"- {zeichen} `{n}`" for zeichen, n in u["einstellungen"]]
+        z += ["", "## Einstellungen (Infisical / DOCUTAGO_…)", ""] + [f"- {zeichen} `{n}`" for zeichen, n in u["einstellungen"]]
     if u["abhaengigkeiten"]:
         z += ["", "## Abhängigkeiten", ""] + [f"- {a}" for a in u["abhaengigkeiten"]]
     if u["dateien"]:

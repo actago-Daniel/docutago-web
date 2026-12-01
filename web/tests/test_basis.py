@@ -27,3 +27,33 @@ def test_health_meldet_503_ohne_dienste(monkeypatch):
     resp = TestClient(app).get("/health")
     assert resp.status_code == 503
     assert resp.json()["datenbank"] is False
+
+
+def test_datenbank_adresse_aus_teilen(monkeypatch):
+    from pydantic import SecretStr
+
+    from web.app.settings import Settings
+
+    monkeypatch.setenv("POSTGRES_PASSWORD", "ge:heim/1")
+    monkeypatch.setenv("DOCUTAGO_DB_HOST", "db")
+    cfg = Settings()
+    assert cfg.db_passwort == SecretStr("ge:heim/1")
+    assert cfg.datenbank_url == "postgresql://docutago:ge%3Aheim%2F1@db:5432/docutago"
+
+
+def test_server_startet_nicht_mit_entwicklungswerten():
+    import pytest
+    from pydantic import SecretStr
+
+    from web.app.settings import Settings, pruefen
+
+    cfg = Settings(env="production")
+    with pytest.raises(RuntimeError) as fehler:
+        pruefen(cfg)
+    for name in ("DOCUTAGO_SESSION_SECRET", "POSTGRES_PASSWORD", "DOCUTAGO_ZOHO_CLIENT_ID"):
+        assert name in str(fehler.value)
+
+    ok = Settings(env="production", session_secret="x" * 64, db_passwort=SecretStr("p" * 32),
+                  zoho_client_id="1000.X", zoho_client_secret=SecretStr("s"),
+                  zoho_redirect_uri="https://docutago.actago.info/auth/zoho/callback")
+    pruefen(ok)  # wirft nicht

@@ -1,0 +1,19 @@
+# Docutago Web – PostgreSQL mit Kennwort aus Infisical (nur Server: Live und Test)
+#
+# Wie postgres:16, aber gestartet über mit-infisical: POSTGRES_PASSWORD kommt
+# beim Start aus Infisical (Ordner /), nicht aus einer Datei.
+# Lokal (deploy/compose.dev.yaml) wird weiter das normale postgres:16 verwendet.
+FROM postgres:16
+
+ENV INFISICAL_DISABLE_UPDATE_CHECK=true
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends curl ca-certificates \
+    && curl -1sLf 'https://artifacts-cli.infisical.com/setup.deb.sh' | bash \
+    && apt-get update \
+    && apt-get install -y --no-install-recommends infisical \
+    && rm -rf /var/lib/apt/lists/*
+COPY deploy/mit-infisical.sh /usr/local/bin/mit-infisical
+RUN chmod 755 /usr/local/bin/mit-infisical
+
+ENTRYPOINT ["mit-infisical", "docker-entrypoint.sh"]
+CMD ["postgres"]

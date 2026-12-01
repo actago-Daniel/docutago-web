@@ -1,18 +1,20 @@
 # Lokale Entwicklung von Docutago Web. Alle Ports nur auf 127.0.0.1 (nur dein PC).
 #
-# Variante A – alles in Docker (aus dem Projektordner):
-#   docker compose -f deploy/compose.dev.yaml up --build
-#
-# Variante B – Web-App in PyCharm starten/debuggen, nur die Dienste in Docker:
+# Variante A – Web-App in PyCharm starten/debuggen (empfohlen), nur die Dienste in Docker:
 #   docker compose -f deploy/compose.dev.yaml up --build db redis worker
 #   danach in PyCharm die Ausführungskonfiguration "Docutago Web" starten
+#   (werkzeuge/start_lokal.py holt die dev-Werte aus Infisical)
+#
+# Variante B – alles in Docker, Werte aus Infisical (dev) durchgereicht:
+#   infisical run --env=dev -- docker compose -f deploy/compose.dev.yaml up --build
+#   (ohne "infisical run …" startet die Web-App mit der Test-Anmeldung)
+#
+# Die lokale Datenbank hat ein festes Kennwort (docutago-dev) – sie ist nur
+# auf 127.0.0.1 erreichbar und enthält nur Testdaten.
 name: docutago-web-dev
 
 x-app: &app
   build: { context: .., dockerfile: deploy/Dockerfile }
-  env_file:
-    - path: ../.env           # Zoho-Client usw.; liegt nicht im Repo
-      required: false         # ohne Datei: Test-Anmeldung
   volumes: ["../web:/app/web"]
 
 services:
@@ -41,10 +43,14 @@ services:
   web:
     <<: *app
     command: uvicorn web.app.main:app --host 0.0.0.0 --port 8000 --reload --reload-dir /app/web
-    environment:              # geht vor der .env: im Container heißen die Dienste db und redis
+    environment:
       DOCUTAGO_ENV: dev
-      DOCUTAGO_DATABASE_URL: postgresql://docutago:docutago-dev@db:5432/docutago
+      DOCUTAGO_DB_HOST: db
       DOCUTAGO_REDIS_URL: redis://redis:6379/0
+      # aus "infisical run --env=dev -- docker compose …" (leer = Test-Anmeldung)
+      DOCUTAGO_ZOHO_CLIENT_ID: ${DOCUTAGO_ZOHO_CLIENT_ID:-}
+      DOCUTAGO_ZOHO_CLIENT_SECRET: ${DOCUTAGO_ZOHO_CLIENT_SECRET:-}
+      DOCUTAGO_ZOHO_REDIRECT_URI: ${DOCUTAGO_ZOHO_REDIRECT_URI:-http://127.0.0.1:8000/auth/zoho/callback}
     ports: ["127.0.0.1:8000:8000"]
     depends_on:
       db: { condition: service_healthy }
@@ -56,7 +62,7 @@ services:
     command: rq worker schnell --url redis://redis:6379/0
     environment:
       DOCUTAGO_ENV: dev
-      DOCUTAGO_DATABASE_URL: postgresql://docutago:docutago-dev@db:5432/docutago
+      DOCUTAGO_DB_HOST: db
       DOCUTAGO_REDIS_URL: redis://redis:6379/0
     depends_on:
       redis: { condition: service_healthy }

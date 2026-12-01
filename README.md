@@ -4,7 +4,8 @@ Docutago als Web-App – eigenständiges Projekt **neben** der Docutago-.exe.
 Die .exe (Repo `actago/docutago`) wird hier nicht verändert und läuft weiter wie bisher.
 
 Stand: Gerüst aus Phase 1 (P1-07) plus Zoho-Login (P1-07b), Betrieb mit Test- und
-Live-Umgebung auf eigenem Server, Arbeitsablauf wie bei der Büro App. Fachmodule kommen ab Phase 4.
+Live-Umgebung auf eigenem Server, Arbeitsablauf wie bei der Büro App, alle Einstellungen
+und Geheimnisse in **Infisical** (E13) – es gibt keine `.env`-Dateien. Fachmodule kommen ab Phase 4.
 Plan: siehe Claude Doc „Docutago als Web-App – Umstellungsplan“.
 
 ## Überblick: Lokal, Test, Live
@@ -15,7 +16,8 @@ Plan: siehe Claude Doc „Docutago als Web-App – Umstellungsplan“.
 | Ordner | `C:\Projekte\docutago-web` | `/opt/docutago-web-test` | `/opt/docutago-web` |
 | Git-Branch | eigener Branch | `test` | `main` |
 | Start | PyCharm / `deploy/compose.dev.yaml` | `docker-compose.test.yml` | `docker-compose.yml` (mit Caddy) |
-| Einstellungen | `.env` (Vorlage `.env.example`) | `.env.test` (Vorlage `env-test.example`) | `.env` (Vorlage `env-server.example`) |
+| Einstellungen | Infisical `dev` (dein Login) | Infisical `staging` | Infisical `prod` |
+| Zugang | `infisical login` | Datei `infisical-zugang` (Machine Identity staging) | Datei `infisical-zugang` (Machine Identity prod) |
 | Daten | lokale Testdatenbank | Volume `docutago-web-test_pgdata` | Volume `docutago-web_pgdata` |
 | Kennzeichen | – | roter Balken „TESTUMGEBUNG“, „[TEST]“ im Tab | – |
 
@@ -29,6 +31,44 @@ beide Adressen. Läuft der Test nicht, antwortet nur dessen Adresse mit Fehler 5
 - Docker Desktop (für PostgreSQL, redis und den Worker)
 - PyCharm (optional)
 - Git und GitHub CLI: `winget install GitHub.cli`, PowerShell neu öffnen, `gh auth login`
+- Infisical-CLI: `winget install infisical`, PowerShell neu öffnen,
+  `infisical login` (bei selbst betriebenem Infisical: `infisical login --domain https://<adresse>`)
+
+## Infisical einrichten (einmalig)
+
+Alle Werte stehen in Infisical. Welche es gibt, steht (nur mit Namen) in
+`deploy/infisical-schluessel.txt` – `install-linux.sh` prüft danach, ob alles da ist.
+
+1. **Projekt** `docutago-web` anlegen, Umgebungen `dev`, `staging`, `prod`.
+   Die Projekt-ID in `.infisical.json` bei `workspaceId` eintragen (statt `PROJEKT-ID-EINTRAGEN`)
+   und in `infisical-zugang` auf dem Server.
+2. **Werte im Ordner `/`** (bekommen die Container beim Start):
+
+   | Name | dev | staging | prod |
+   | --- | --- | --- | --- |
+   | `DOCUTAGO_SESSION_SECRET` | – | `openssl rand -hex 32` | eigener Wert `openssl rand -hex 32` |
+   | `POSTGRES_PASSWORD` | – | `openssl rand -hex 32` | eigener Wert `openssl rand -hex 32` |
+   | `DOCUTAGO_ZOHO_CLIENT_ID` / `_SECRET` | Dev-Client | Client Test | Client Live |
+   | `DOCUTAGO_ZOHO_REDIRECT_URI` | `http://127.0.0.1:8000/auth/zoho/callback` | `https://docutago-test.actago.info/auth/zoho/callback` | `https://docutago.actago.info/auth/zoho/callback` |
+
+3. **Ordner `/server`** nur in `prod` (liest nur der Server selbst, alles optional):
+   `APP_DOMAIN`, `APP_DOMAIN_TEST`, `BIND_IP`, `CERT_DIR`, `BACKUP_EMPFAENGER`, `BACKUP_TAGE`,
+   `BACKUP_EXTERN`.
+4. **Machine Identities** (Universal Auth), je eine für `staging` und `prod`, nur **lesen** und nur auf
+   ihre Umgebung. Client ID und Client Secret kommen auf den Server in `infisical-zugang`
+   (Vorlage `infisical-zugang.example`).
+5. Dich selbst mit Leserecht auf `dev` (für PyCharm).
+
+Wichtig:
+
+- `DOCUTAGO_ENV`, `DOCUTAGO_DB_HOST` und `DOCUTAGO_REDIS_URL` **nicht** in Infisical anlegen –
+  die setzt Compose je Umgebung.
+- Wert geändert → auf dem Server `bash deploy.sh --neu-starten` (die Container holen die Werte
+  nur beim Start).
+- `POSTGRES_PASSWORD` wirkt nur beim allerersten Start der Datenbank. Später ändern heißt
+  zusätzlich in der Datenbank: `docker exec -it docutago-web-db psql -U docutago -c "ALTER USER docutago PASSWORD '…'"`.
+- Ist Infisical beim Start nicht erreichbar, startet der Container nicht (Absicht, Plan 9.2);
+  laufende Container sind nicht betroffen.
 
 ## Einrichten in PyCharm
 
@@ -36,12 +76,15 @@ beide Adressen. Läuft der Test nicht, antwortet nur dessen Adresse mit Fehler 5
 2. Interpreter: **Settings → Project → Python Interpreter → Add Interpreter →
    Virtualenv**, Ordner `.venv` im Projekt, Python 3.12.
 3. Im PyCharm-Terminal: `pip install -r requirements-dev.txt`
-4. `.env.example` kopieren als `.env` (Zoho-Werte vorerst leer lassen → Test-Anmeldung).
+4. Infisical-CLI installiert und `infisical login` erledigt (siehe oben). Ohne Login startet die
+   App trotzdem – dann mit der lokalen Test-Anmeldung statt Zoho.
 5. Dienste starten (Terminal):
    ```powershell
    docker compose -f deploy/compose.dev.yaml up --build db redis worker
    ```
 6. Oben rechts die Ausführungskonfiguration **Docutago Web** wählen → Start oder Debug.
+   Sie startet `werkzeuge/start_lokal.py`: holt die `dev`-Werte aus Infisical (nur in den
+   Speicher, keine Datei) und startet die App. In der Ausgabe stehen die Namen der geladenen Werte.
 7. Browser: **http://127.0.0.1:8000** (genau so, nicht `localhost`)
 
 Die Konfigurationen **Docutago Web** und **Tests** liegen in `.run/` und erscheinen
@@ -50,8 +93,10 @@ in PyCharm automatisch.
 ## Alternative: alles lokal in Docker
 
 ```powershell
-docker compose -f deploy/compose.dev.yaml up --build
+infisical run --env=dev -- docker compose -f deploy/compose.dev.yaml up --build
 ```
+
+(ohne `infisical run --env=dev --` startet die App mit der Test-Anmeldung)
 
 Beenden: `Strg+C`, danach `docker compose -f deploy/compose.dev.yaml down`
 (mit `-v` wird auch die lokale Testdatenbank gelöscht).
@@ -98,12 +143,14 @@ Ordner auf dem falschen Branch steht oder der Stand nicht einfach vorgespult wer
 Ausgangslage: frischer Linux-Server (Ubuntu/Debian), noch nichts installiert. Alles als
 der Benutzer, mit dem sich `ablauf` per ssh anmeldet.
 
-**1. Docker, Git, age, openssl**
+**1. Docker, Git, age, openssl, Infisical-CLI**
 
 ```bash
 curl -fsSL https://get.docker.com | sudo sh
 sudo usermod -aG docker $USER          # danach einmal ab- und wieder anmelden
 sudo apt install -y git age openssl
+curl -1sLf 'https://artifacts-cli.infisical.com/setup.deb.sh' | sudo -E bash
+sudo apt-get update && sudo apt-get install -y infisical
 ```
 
 **2. Lesender Zugang des Servers zu GitHub (Deploy Key)**
@@ -143,26 +190,27 @@ git clone -b test git@github-docutago-web:actago/docutago-web.git /opt/docutago-
   danach `chmod 600 /opt/docutago-web/privkey.pem`
 - Zugriff nur intern bzw. über VPN (E11), kein Port-Forwarding
 
-**5. Zoho-Clients** (api-console.zoho.eu, „Server-based Applications“), Redirect-URIs:
+**5. Zoho-Clients** (api-console.zoho.eu, „Server-based Applications“) mit diesen Redirect-URIs,
+Client ID und Secret in Infisical eintragen (siehe „Infisical einrichten“):
 
 - Live: `https://docutago.actago.info/auth/zoho/callback`
 - Test: `https://docutago-test.actago.info/auth/zoho/callback`
 
-**6. Live einrichten**
+**6. Live einrichten** (Werte in Infisical `prod` müssen angelegt sein)
 
 ```bash
 cd /opt/docutago-web
-bash install-linux.sh        # legt .env an, würfelt Schlüssel und DB-Kennwort
-nano .env                    # Zoho-Client-ID und -Secret eintragen, bei Bedarf BIND_IP
-bash install-linux.sh        # prüft Zertifikat, baut, startet, wartet auf /health
+bash install-linux.sh        # legt infisical-zugang an (Rechte 600) und hört auf
+nano infisical-zugang        # Adresse, Projekt-ID, Client ID/Secret der Machine Identity prod
+bash install-linux.sh        # prüft Infisical und Zertifikat, baut, startet, wartet auf /health
 ```
 
 **7. Test einrichten** (braucht die laufende Live-Installation, deren Caddy auch den Test bedient)
 
 ```bash
 cd /opt/docutago-web-test
-bash install-linux.sh        # legt .env.test an (eigene Schlüssel, keine Kopie von Live)
-nano .env.test               # Zoho-Werte für Test
+bash install-linux.sh        # legt infisical-zugang an (INFISICAL_ENV=staging)
+nano infisical-zugang        # Machine Identity staging – NICHT die von Live
 bash install-linux.sh
 ```
 
@@ -170,12 +218,13 @@ bash install-linux.sh
 
 ```bash
 cd /opt/docutago-web
-./backup.sh --schluessel-erzeugen   # privaten Schlüssel in den Passwort-Tresor
-./backup.sh                         # erste Sicherung
-./backup.sh --einrichten            # jede Nacht um 01:30 Uhr
+bash backup.sh --schluessel-erzeugen   # privaten Schlüssel in den Passwort-Tresor,
+                                       # öffentlichen in Infisical prod /server BACKUP_EMPFAENGER
+bash backup.sh                         # erste Sicherung
+bash backup.sh --einrichten            # jede Nacht um 01:30 Uhr
 ```
 
-`BACKUP_EXTERN` in der `.env` für eine zweite Ablage außerhalb des Servers (P0-08).
+`BACKUP_EXTERN` in Infisical (`prod`, `/server`) für eine zweite Ablage außerhalb des Servers (P0-08).
 
 **9. Auf dem PC:** Server in `werkzeuge\ablauf.ps1` bei `$StandardServer` eintragen und
 einmal `ssh benutzer@ip` aufrufen (Fingerabdruck bestätigen). Ab jetzt läuft alles über
@@ -185,9 +234,10 @@ Prüfen: `https://docutago.actago.info/health` → `{"datenbank":true,"redis":tr
 
 ## Sicherung
 
-`backup.sh` sichert die Live-Datenbank (`pg_dump`) und die Konfiguration (`.env`,
-Zertifikat) nach `sicherungen/`, verschlüsselt mit **age**: Auf dem Server liegt nur der
-öffentliche Schlüssel (`BACKUP_EMPFAENGER`), der private liegt nur im Passwort-Tresor.
+`backup.sh` sichert die Live-Datenbank (`pg_dump`) sowie `infisical-zugang` und das Zertifikat
+nach `sicherungen/`, verschlüsselt mit **age**: In Infisical steht nur der öffentliche Schlüssel
+(`BACKUP_EMPFAENGER`), der private liegt nur im Passwort-Tresor. Die übrigen Werte liegen in
+Infisical und werden dort gesichert (beim Betreiber von Infisical klären, Plan 13.3).
 `deploy.sh` sichert vor jedem Live-Update automatisch.
 
 ```bash
@@ -205,8 +255,8 @@ Lokal:
    - Client Name: `Docutago Web DEV <Kürzel>`
    - Homepage URL: `http://127.0.0.1:8000`
    - Authorized Redirect URIs: `http://127.0.0.1:8000/auth/zoho/callback`
-2. Client-ID und Client-Secret in die `.env` eintragen.
-3. Web-App neu starten. Die Test-Anmeldung verschwindet, sobald ein Zoho-Client eingetragen ist.
+2. Client ID, Client Secret und Redirect-URI in Infisical, Umgebung `dev`, Ordner `/` eintragen.
+3. Web-App in PyCharm neu starten. Die Test-Anmeldung verschwindet, sobald ein Zoho-Client da ist.
 
 Ablauf: `/auth/zoho/login` → Zoho → `/auth/zoho/callback` mit `code` und `state`
 → Code gegen Access-Token tauschen → Profil (`/oauth/user/info`) und aktiven
@@ -252,20 +302,26 @@ sobald es `web/app/<modul>/` gibt.
 | --- | --- |
 | `web/app/main.py` | Routen: Anmeldung (Zoho und Test), Startseite, Test-Job, Job-Status, /health |
 | `web/app/zoho_oauth.py` | Zoho-OAuth: Weiterleitung, `state`, Code-Tausch, Benutzer prüfen |
-| `web/app/settings.py` | Einstellungen aus `.env` bzw. Umgebungsvariablen (`DOCUTAGO_…`) |
+| `web/app/settings.py` | Einstellungen aus Umgebungsvariablen (`DOCUTAGO_…`, `POSTGRES_PASSWORD`), befüllt aus Infisical |
 | `web/app/jobs.py` | Hintergrundjobs (laufen im Worker) |
 | `web/app/templates/` | Seiten (Jinja2), HTMX; Balken „TESTUMGEBUNG“ in `base.html` |
 | `web/app/static/htmx.min.js` | HTMX 1.9.12, lokal statt aus dem Internet geladen |
 | `web/tests/` | Tests (Zoho-Login, Basis) |
-| `deploy/Dockerfile` | ein Image für web und worker (lokal und Server) |
+| `deploy/Dockerfile` | ein Image für web und worker (lokal und Server), mit Infisical-CLI |
+| `deploy/Dockerfile.db` | PostgreSQL mit Kennwort aus Infisical (nur Server) |
+| `deploy/mit-infisical.sh` | Start im Container: Anmeldung als Machine Identity, dann `infisical run` |
+| `deploy/infisical-schluessel.txt` | welche Werte in Infisical stehen (nur Namen) |
 | `deploy/compose.dev.yaml` | lokal: db, redis, web, worker; Ports nur auf 127.0.0.1 |
 | `docker-compose.yml` | Server Live: web, worker, db, redis, Caddy |
 | `docker-compose.test.yml` | Server Test: web, worker, db, redis (ohne Caddy) |
 | `Caddyfile` | https für Live und Test mit dem Zertifikat der Systemadministration |
-| `deploy.sh` | auf dem Server: Stand aus GitHub holen, bauen, auf /health warten |
+| `deploy.sh` | auf dem Server: Stand aus GitHub holen, bauen, auf /health warten (`--neu-starten` nach Änderungen in Infisical) |
 | `install-linux.sh` | auf dem Server: erstes Einrichten von Live bzw. Test |
 | `backup.sh` | auf dem Server: Sicherung der Live-Datenbank (age-verschlüsselt) |
-| `.env.example` / `env-server.example` / `env-test.example` | Vorlagen lokal / Live / Test |
+| `server-infisical.sh` | auf dem Server: gemeinsame Infisical-Funktionen der drei Skripte |
+| `infisical-zugang.example` | Vorlage für den Zugang der Machine Identity auf dem Server |
+| `.infisical.json` | Projekt-ID für die Infisical-CLI (kein Geheimnis) |
+| `werkzeuge/start_lokal.py` | lokaler Start (PyCharm) mit den dev-Werten aus Infisical |
 | `ablauf.cmd`, `werkzeuge/ablauf.ps1` | Arbeitsablauf Branch → Test → Live |
 | `werkzeuge/obsidian_doku.py` | Entwicklungsdoku in Obsidian |
 | `.run/` | PyCharm-Ausführungskonfigurationen |
@@ -274,5 +330,5 @@ sobald es `web/app/<modul>/` gibt.
 
 Token-Speicher mit Verschlüsselung und Refresh-Token (Plan 4.3), Rechte aus dem
 Admin-Panel (P0-02a), DRACOON-Verbindung, CSRF-Token für Formulare, Sitzungen in
-der Datenbank, Job-Tabelle und Datenbank-Migrationen, Geheimnisse aus Infisical (E13),
-Überwachung mit Uptime Kuma/ntfy (E14), Fachmodule.
+der Datenbank, Job-Tabelle und Datenbank-Migrationen, Überwachung mit Uptime Kuma/ntfy (E14),
+Fachmodule.

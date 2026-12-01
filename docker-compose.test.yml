@@ -3,8 +3,9 @@
 #
 #  Läuft neben Live auf demselben Server, aber komplett getrennt:
 #    * Ordner           /opt/docutago-web-test   (Git-Branch „test“)
-#    * Einstellungen    nur .env.test (Vorlage env-test.example) – eigene
-#                       Schlüssel, eigenes DB-Kennwort, nichts aus Live
+#    * Einstellungen    Infisical, Umgebung staging – eigene Schlüssel, eigenes
+#                       DB-Kennwort, nichts aus Live. Auf dem Server liegt nur der
+#                       Zugang in infisical-zugang (eigene Machine Identity)
 #    * eigene Container docutago-web-test, -test-worker, -test-db, -test-redis
 #    * eigene Daten     Volume docutago-web-test_pgdata
 #    * DOCUTAGO_ENV=staging  → Balken „TESTUMGEBUNG“ auf jeder Seite
@@ -15,10 +16,10 @@
 #  Live-Netz nie versehentlich die Live-Datenbank „db“ erreicht.
 #
 #  Aufruf im Ordner /opt/docutago-web-test:
-#      ./install-linux.sh     erstes Einrichten
-#      ./deploy.sh            neuen Stand aus GitHub holen und neu bauen
-#      docker compose --env-file .env.test -f docker-compose.test.yml ps
-#      docker compose --env-file .env.test -f docker-compose.test.yml logs -f --tail 50 web-test
+#      bash install-linux.sh  erstes Einrichten
+#      bash deploy.sh         neuen Stand aus GitHub holen und neu bauen
+#      docker compose -f docker-compose.test.yml ps
+#      docker compose -f docker-compose.test.yml logs -f --tail 50 web-test
 # =====================================================================
 name: docutago-web-test
 
@@ -26,11 +27,11 @@ x-app: &app
   build: { context: ., dockerfile: deploy/Dockerfile }
   image: docutago-web:test
   restart: unless-stopped
-  env_file: .env.test
+  env_file: infisical-zugang
   environment:
     TZ: Europe/Berlin
     DOCUTAGO_ENV: staging
-    DOCUTAGO_DATABASE_URL: postgresql://docutago:${DB_PASSWORT:?DB_PASSWORT fehlt in der .env.test}@db-test:5432/docutago
+    DOCUTAGO_DB_HOST: db-test
     DOCUTAGO_REDIS_URL: redis://redis-test:6379/0
   depends_on:
     db-test: { condition: service_healthy }
@@ -61,13 +62,14 @@ services:
     command: rq worker schnell --url redis://redis-test:6379/0
 
   db-test:
-    image: postgres:16
+    build: { context: ., dockerfile: deploy/Dockerfile.db }
+    image: docutago-web-db:test
     container_name: docutago-web-test-db
     restart: unless-stopped
+    env_file: infisical-zugang
     environment:
       POSTGRES_DB: docutago
       POSTGRES_USER: docutago
-      POSTGRES_PASSWORD: ${DB_PASSWORT:?DB_PASSWORT fehlt in der .env.test}
       TZ: Europe/Berlin
     volumes: [pgdata:/var/lib/postgresql/data]
     healthcheck:

@@ -3,37 +3,48 @@
 #  Docutago Web – ausrollen
 #
 #  Holt den aktuellen Stand aus GitHub und baut die App neu.
-#      ./deploy.sh              nur wenn es etwas Neues gibt
-#      ./deploy.sh --neu-bauen  auch ohne neuen Stand neu bauen
+#      bash deploy.sh              nur wenn es etwas Neues gibt
+#      bash deploy.sh --neu-bauen  auch ohne neuen Stand neu bauen
+#      bash deploy.sh --neu-starten  nach einer Änderung in Infisical: web und
+#                                    worker neu starten (holen die Werte neu)
 #
-#  Erkennt die Umgebung selbst:
-#    * Live  (/opt/docutago-web)       Branch main, vorher ./backup.sh,
-#                                      Caddy wird bei Bedarf neu geladen
-#    * Test  (/opt/docutago-web-test)  Branch test – erkannt an der Datei
-#                                      .env.test, docker-compose.test.yml
+#  Erkennt die Umgebung am Ordnernamen:
+#    * Live  (/opt/docutago-web)       Branch main, vorher backup.sh,
+#                                      Caddy wird bei Bedarf neu gestartet
+#    * Test  (/opt/docutago-web-test)  Branch test, docker-compose.test.yml
+#
+#  Einstellungen kommen aus Infisical (Zugang: Datei infisical-zugang).
+#  Die Container holen ihre Geheimnisse beim Start selbst; dieses Skript holt
+#  nur den Ordner /server (APP_DOMAIN, BIND_IP, CERT_DIR) für Caddy.
 #
 #  Bricht ab, ohne etwas zu ändern, wenn
 #    * der Ordner kein Git-Ordner ist oder auf dem falschen Branch steht,
 #    * im Ordner Dateien von Hand geändert wurden (sonst gingen sie verloren),
-#    * der Stand auf GitHub nicht einfach „vorgespult“ werden kann.
-#  .env, .env.test, Zertifikat und Daten fasst das Skript nie an.
+#    * der Stand auf GitHub nicht einfach „vorgespult“ werden kann,
+#    * Infisical nicht erreichbar ist.
+#  infisical-zugang, Zertifikat und Daten fasst das Skript nie an.
 # =====================================================================
 set -euo pipefail
 cd "$(dirname "$0")"
+# shellcheck source=server-infisical.sh
+. ./server-infisical.sh
 
 melde() { printf '\n== %s\n' "$*"; }
 abbruch() { printf '\nABBRUCH: %s\n' "$*" >&2; exit 1; }
 
-if [ -f .env.test ]; then
-    UMGEBUNG="test"; ZWEIG="test"; CONTAINER="docutago-web-test"
-    COMPOSE=(docker compose --env-file .env.test -f docker-compose.test.yml)
-else
-    UMGEBUNG="live"; ZWEIG="main"; CONTAINER="docutago-web"
-    COMPOSE=(docker compose)
-    [ -f .env ] || abbruch "Die .env fehlt – erst ./install-linux.sh ausführen."
-fi
-NEU_BAUEN="false"
-[ "${1:-}" = "--neu-bauen" ] && NEU_BAUEN="true"
+case "$(basename "$(pwd)")" in
+    *-test) UMGEBUNG="test"; ZWEIG="test"; CONTAINER="docutago-web-test"
+            COMPOSE=(docker compose -f docker-compose.test.yml); APP_DIENSTE=(web-test worker-test) ;;
+    *)      UMGEBUNG="live"; ZWEIG="main"; CONTAINER="docutago-web"
+            COMPOSE=(docker compose); APP_DIENSTE=(web worker) ;;
+esac
+NEU_BAUEN="false"; NEU_STARTEN="false"
+case "${1:-}" in
+    --neu-bauen)   NEU_BAUEN="true" ;;
+    --neu-starten) NEU_BAUEN="true"; NEU_STARTEN="true" ;;
+    "") ;;
+    *) abbruch "Unbekannte Option ${1} (erlaubt: --neu-bauen, --neu-starten)" ;;
+esac
 
 melde "Umgebung: $UMGEBUNG (Branch $ZWEIG) in $(pwd)"
 
@@ -65,6 +76,13 @@ else
     geaendert=""
 fi
 
+melde "Infisical ($UMGEBUNG)"
+infisical_vorbereiten
+echo "   angemeldet: $INF_DOMAIN, Umgebung $INFISICAL_ENV"
+if [ "$UMGEBUNG" = "live" ]; then
+    server_werte_laden
+fi
+
 # Live: vorher sichern, aber nur wenn die Datenbank schon läuft (beim ersten
 # Ausrollen gibt es noch nichts zu sichern)
 if [ "$UMGEBUNG" = "live" ] && docker inspect docutago-web-db >/dev/null 2>&1; then
@@ -78,6 +96,11 @@ fi
 
 melde "Bauen und starten"
 "${COMPOSE[@]}" up -d --build --remove-orphans
+if [ "$NEU_STARTEN" = "true" ]; then
+    # Die Geheimnisse werden nur beim Start geholt – Neustart holt sie neu
+    melde "Web und Worker neu starten (Werte aus Infisical neu holen)"
+    "${COMPOSE[@]}" restart "${APP_DIENSTE[@]}"
+fi
 
 # Live: Caddyfile wird nur gelesen, wenn Caddy startet
 if [ "$UMGEBUNG" = "live" ] && printf '%s\n' "$geaendert" | grep -qx 'Caddyfile'; then

@@ -3,38 +3,38 @@
 #  Docutago Web – Einrichtung auf dem Linux-Server
 #
 #  Aufruf im Projektordner (nach git clone, siehe README → Server einrichten):
-#      ./install-linux.sh
+#      bash install-linux.sh
 #
 #  Erkennt die Umgebung am Ordnernamen:
-#    /opt/docutago-web        → Live  (.env,      docker-compose.yml)
-#    /opt/docutago-web-test   → Test  (.env.test, docker-compose.test.yml)
+#    /opt/docutago-web        → Live  (Infisical prod,    docker-compose.yml)
+#    /opt/docutago-web-test   → Test  (Infisical staging, docker-compose.test.yml)
 #
-#  Erster Aufruf: legt .env bzw. .env.test an, würfelt Sitzungsschlüssel und
-#  Datenbank-Kennwort und hört auf – dann die Zoho-Werte eintragen.
-#  Zweiter Aufruf: prüft alles, baut die Container, startet sie und wartet,
-#  bis die App bereit ist. Weitere Aufrufe ändern an .env und Daten nichts.
-#  Für Updates im Alltag: ./deploy.sh
+#  Alle Einstellungen stehen in Infisical. Auf dem Server liegt nur die Datei
+#  infisical-zugang (Zugang der Machine Identity, Rechte 600).
+#
+#  Erster Aufruf: legt infisical-zugang an und hört auf – dann den Zugang
+#  eintragen. Zweiter Aufruf: prüft Infisical (sind alle Pflicht-Werte da?),
+#  das Zertifikat (Live), baut die Container, startet sie und wartet, bis die
+#  App bereit ist. Für Updates im Alltag: bash deploy.sh
 # =====================================================================
 set -euo pipefail
 cd "$(dirname "$0")"
+# shellcheck source=server-infisical.sh
+. ./server-infisical.sh
 
 blau()  { printf '\033[1;34m%s\033[0m\n' "$*"; }
 gruen() { printf '\033[1;32m%s\033[0m\n' "$*"; }
 rot()   { printf '\033[1;31m%s\033[0m\n' "$*"; }
-wert()  { grep -E "^$1=" "$2" 2>/dev/null | tail -1 | cut -d= -f2- | tr -d '"' || true; }
-wuerfeln() { openssl rand -hex 32 2>/dev/null || head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n'; }
 
 case "$(basename "$(pwd)")" in
-    *-test) UMGEBUNG="test"; ENVDATEI=".env.test"; VORLAGE="env-test.example"
-            CONTAINER="docutago-web-test"
-            COMPOSE=(docker compose --env-file .env.test -f docker-compose.test.yml) ;;
-    *)      UMGEBUNG="live"; ENVDATEI=".env"; VORLAGE="env-server.example"
-            CONTAINER="docutago-web"
+    *-test) UMGEBUNG="test"; INF_UMGEBUNG="staging"; CONTAINER="docutago-web-test"
+            COMPOSE=(docker compose -f docker-compose.test.yml) ;;
+    *)      UMGEBUNG="live"; INF_UMGEBUNG="prod"; CONTAINER="docutago-web"
             COMPOSE=(docker compose) ;;
 esac
-blau "Docutago Web – Einrichtung ($UMGEBUNG) in $(pwd)"
+blau "Docutago Web – Einrichtung ($UMGEBUNG, Infisical-Umgebung $INF_UMGEBUNG) in $(pwd)"
 
-# ---------- 1. Docker vorhanden? -------------------------------------
+# ---------- 1. Docker und Infisical-CLI vorhanden? --------------------
 if ! command -v docker >/dev/null 2>&1; then
     rot "Docker ist nicht installiert."
     echo "  Ubuntu/Debian:  curl -fsSL https://get.docker.com | sudo sh"
@@ -48,6 +48,12 @@ if ! docker info >/dev/null 2>&1; then
     rot "Docker läuft nicht oder der Benutzer darf es nicht bedienen."
     echo "  Dienst starten:     sudo systemctl enable --now docker"
     echo "  Benutzer freigeben: sudo usermod -aG docker \$USER   (danach neu anmelden)"
+    exit 1
+fi
+if ! command -v infisical >/dev/null 2>&1; then
+    rot "Die Infisical-CLI fehlt:"
+    echo "  curl -1sLf 'https://artifacts-cli.infisical.com/setup.deb.sh' | sudo -E bash"
+    echo "  sudo apt-get update && sudo apt-get install -y infisical"
     exit 1
 fi
 
@@ -66,54 +72,63 @@ fi
 
 # ---------- 3. Test braucht die Live-Installation (Caddy, Netz) -------
 if [ "$UMGEBUNG" = "test" ] && ! docker network inspect docutago-web_default >/dev/null 2>&1; then
-    rot "Das Netz der Live-Installation fehlt. Erst /opt/docutago-web einrichten (./install-linux.sh dort)."
+    rot "Das Netz der Live-Installation fehlt. Erst /opt/docutago-web einrichten (bash install-linux.sh dort)."
     exit 1
 fi
 
-# ---------- 4. Einstellungen -----------------------------------------
-if [ ! -f "$ENVDATEI" ]; then
-    blau "Lege $ENVDATEI an ..."
-    cp "$VORLAGE" "$ENVDATEI"
-    chmod 600 "$ENVDATEI"
-    sed -i "s|^DOCUTAGO_SESSION_SECRET=.*|DOCUTAGO_SESSION_SECRET=$(wuerfeln)|" "$ENVDATEI"
-    sed -i "s|^DB_PASSWORT=.*|DB_PASSWORT=$(wuerfeln)|" "$ENVDATEI"
-    gruen "  $ENVDATEI angelegt, Sitzungsschlüssel und Datenbank-Kennwort gewürfelt."
+# ---------- 4. Zugang zu Infisical -----------------------------------
+if [ ! -f infisical-zugang ]; then
+    blau "Lege infisical-zugang an ..."
+    ( umask 077; sed "s|^INFISICAL_ENV=.*|INFISICAL_ENV=$INF_UMGEBUNG|" infisical-zugang.example > infisical-zugang )
+    chmod 600 infisical-zugang
+    gruen "  infisical-zugang angelegt (Rechte 600)."
     echo
-    rot "Jetzt bitte $ENVDATEI ausfüllen, bevor es weitergeht:"
-    echo "    DOCUTAGO_ZOHO_CLIENT_ID, DOCUTAGO_ZOHO_CLIENT_SECRET   (Zoho API Console)"
-    [ "$UMGEBUNG" = "live" ] && echo "    APP_DOMAIN, APP_DOMAIN_TEST, BIND_IP                   (bei Bedarf)"
+    rot "Jetzt bitte den Zugang eintragen, bevor es weitergeht:"
+    echo "    INFISICAL_DOMAIN, INFISICAL_PROJECT_ID,"
+    echo "    INFISICAL_UNIVERSAL_AUTH_CLIENT_ID und _SECRET der Machine Identity für $INF_UMGEBUNG"
     echo
-    echo "    nano $ENVDATEI   und danach dieses Skript erneut starten."
+    echo "    nano infisical-zugang   und danach dieses Skript erneut starten."
     exit 0
 fi
-chmod 600 "$ENVDATEI"
+chmod 600 infisical-zugang
 
-fehlt=""
-for schluessel in DOCUTAGO_SESSION_SECRET DB_PASSWORT DOCUTAGO_ZOHO_CLIENT_ID \
-                  DOCUTAGO_ZOHO_CLIENT_SECRET DOCUTAGO_ZOHO_REDIRECT_URI; do
-    [ -n "$(wert "$schluessel" "$ENVDATEI")" ] || fehlt="$fehlt $schluessel"
-done
-if [ -n "$fehlt" ]; then
-    rot "In $ENVDATEI fehlen Werte:$fehlt"
-    echo "    nano $ENVDATEI   und danach dieses Skript erneut starten."
+blau "Prüfe Infisical ..."
+infisical_vorbereiten
+if [ "$INFISICAL_ENV" != "$INF_UMGEBUNG" ]; then
+    rot "In infisical-zugang steht INFISICAL_ENV=$INFISICAL_ENV, für $UMGEBUNG erwartet: $INF_UMGEBUNG."
     exit 1
 fi
-case "$(wert DOCUTAGO_ZOHO_REDIRECT_URI "$ENVDATEI")" in
-    https://*) ;;
-    *) rot "DOCUTAGO_ZOHO_REDIRECT_URI muss mit https:// beginnen."; exit 1 ;;
-esac
+gruen "  Anmeldung ok: $INF_DOMAIN, Umgebung $INFISICAL_ENV"
+
+vorhanden="$(infisical_namen /)"
+fehlt=""
+while read -r ordner name umgebungen art _; do
+    case "$ordner" in "#"*|"") continue ;; esac
+    [ "$ordner" = "/" ] && [ "$art" = "pflicht" ] || continue
+    case ",$umgebungen," in *",$INF_UMGEBUNG,"*) ;; *) continue ;; esac
+    printf '%s\n' "$vorhanden" | grep -qx "$name" || fehlt="$fehlt $name"
+done < deploy/infisical-schluessel.txt
+if [ -n "$fehlt" ]; then
+    rot "In Infisical ($INF_UMGEBUNG, Ordner /) fehlen:$fehlt"
+    echo "  Beschreibung je Wert: deploy/infisical-schluessel.txt"
+    echo "  Zufallswerte erzeugen mit:  openssl rand -hex 32"
+    echo "  Danach dieses Skript erneut starten."
+    exit 1
+fi
+gruen "  Alle Pflicht-Werte sind in Infisical angelegt."
 
 # ---------- 5. Zertifikat (nur Live, Caddy läuft dort) ---------------
 if [ "$UMGEBUNG" = "live" ]; then
-    domain="$(wert APP_DOMAIN .env)";           domain="${domain:-docutago.actago.info}"
-    domain_test="$(wert APP_DOMAIN_TEST .env)"; domain_test="${domain_test:-docutago-test.actago.info}"
-    certdir="$(wert CERT_DIR .env)";            certdir="${certdir:-.}"
+    server_werte_laden
+    domain="${APP_DOMAIN:-docutago.actago.info}"
+    domain_test="${APP_DOMAIN_TEST:-docutago-test.actago.info}"
+    certdir="${CERT_DIR:-.}"
     fc="$certdir/fullchain.pem"; pk="$certdir/privkey.pem"
     for datei in "$fc" "$pk"; do
         if [ ! -f "$datei" ]; then
             rot "Zertifikatsdatei fehlt: $datei"
             echo "  fullchain.pem und privkey.pem von der Systemadministration in"
-            echo "  $(cd "$certdir" 2>/dev/null && pwd || echo "$certdir") ablegen (oder CERT_DIR in der .env anpassen)"
+            echo "  $(cd "$certdir" 2>/dev/null && pwd || echo "$certdir") ablegen (oder CERT_DIR in Infisical /server setzen)"
             echo "  und dieses Skript erneut starten."
             exit 1
         fi
@@ -146,7 +161,6 @@ if [ "$UMGEBUNG" = "live" ]; then
         openssl x509 -in "$fc" -noout -checkend 2592000 >/dev/null 2>&1 \
             || rot "  Achtung: läuft in weniger als 30 Tagen ab – Systemadministration informieren."
     fi
-    chmod +x deploy.sh backup.sh 2>/dev/null || true
 fi
 
 # ---------- 6. Bauen und starten -------------------------------------
@@ -167,8 +181,7 @@ if [ "$zustand" != "healthy" ]; then
 fi
 
 # ---------- 7. Zusammenfassung ---------------------------------------
-if [ "$UMGEBUNG" = "live" ]; then adresse="$domain"; else
-    adresse="$(wert APP_DOMAIN_TEST .env.test)"; adresse="${adresse:-docutago-test.actago.info}"; fi
+if [ "$UMGEBUNG" = "live" ]; then adresse="$domain"; else adresse="docutago-test.actago.info"; fi
 echo
 gruen "============================================================"
 gruen "  Fertig ($UMGEBUNG). Erreichbar unter:  https://$adresse"
@@ -180,7 +193,8 @@ echo "   1. Internen DNS-Eintrag $adresse auf diesen Server zeigen lassen"
 echo "   2. Im Zoho-Client als Redirect-URI eintragen:"
 echo "      https://$adresse/auth/zoho/callback"
 [ "$UMGEBUNG" = "live" ] && \
-echo "   3. Sicherung einrichten:  ./backup.sh --schluessel-erzeugen  und  ./backup.sh --einrichten"
+echo "   3. Sicherung einrichten:  bash backup.sh --schluessel-erzeugen  und  bash backup.sh --einrichten"
 echo
-echo "  Aktualisieren:   ./deploy.sh   (normalerweise per  ablauf test / ablauf live  vom PC)"
+echo "  Werte ändern:    in Infisical ändern, dann  bash deploy.sh --neu-starten"
+echo "  Aktualisieren:   bash deploy.sh   (normalerweise per  ablauf test / ablauf live  vom PC)"
 gruen "============================================================"

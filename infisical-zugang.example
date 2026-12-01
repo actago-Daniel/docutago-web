@@ -1,0 +1,25 @@
+# =====================================================================
+#  Docutago Web – Zugang zu Infisical (Vorlage)
+#
+#  Auf dem Server als Datei „infisical-zugang“ in den Projektordner legen
+#  (install-linux.sh legt sie beim ersten Aufruf an), Rechte 600, nie ins Git.
+#  Das ist die EINZIGE Datei mit einem Zugang auf dem Server – alle Werte
+#  der App (Kennwörter, Zoho-Client, Adressen …) stehen in Infisical.
+#
+#  Je Installation eine eigene Machine Identity (Universal Auth), nur lesen:
+#    /opt/docutago-web       → INFISICAL_ENV=prod
+#    /opt/docutago-web-test  → INFISICAL_ENV=staging
+# =====================================================================
+
+# Adresse eurer Infisical-Instanz (wie im Browser, ohne /api)
+INFISICAL_DOMAIN=https://INFISICAL-ADRESSE
+
+# Projekt-ID des Infisical-Projekts „docutago-web“ (Projekteinstellungen)
+INFISICAL_PROJECT_ID=
+
+# prod (Live) oder staging (Test)
+INFISICAL_ENV=prod
+
+# Machine Identity → Universal Auth → Client ID / Client Secret
+INFISICAL_UNIVERSAL_AUTH_CLIENT_ID=
+INFISICAL_UNIVERSAL_AUTH_CLIENT_SECRET=

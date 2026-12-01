@@ -1,10 +1,11 @@
-# Shell-Skripte laufen auf dem Linux-Server – immer mit LF-Zeilenenden
+# Shell-Skripte laufen auf dem Linux-Server bzw. im Container – immer mit LF
 *.sh text eol=lf
 Caddyfile text eol=lf
 *.yml text eol=lf
 *.yaml text eol=lf
-.env.example text eol=lf
-env-*.example text eol=lf
+Dockerfile* text eol=lf
+infisical-zugang* text eol=lf
+deploy/infisical-schluessel.txt text eol=lf
 # Windows-Skripte (ablauf.cmd, werkzeuge/ablauf.ps1) – immer mit CRLF
 *.cmd text eol=crlf
 *.ps1 text eol=crlf

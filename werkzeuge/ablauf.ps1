@@ -574,10 +574,10 @@ function Befehl-Erstmalig {
     Git-Aufruf init -q -b main
     Git-Aufruf add -A
     # Skripte für den Linux-Server ausführbar markieren (Windows kennt das Recht nicht)
-    Git-Aufruf update-index --chmod=+x deploy.sh install-linux.sh backup.sh
+    Git-Aufruf update-index --chmod=+x deploy.sh install-linux.sh backup.sh server-infisical.sh deploy/mit-infisical.sh
     Melde "Diese Dateien kommen in den ersten Stand"
     foreach ($z in (Git-Zeilen diff --cached --name-only)) { Write-Host "   $z" }
-    Hinweis ".env, Zertifikate, .venv und .idea sind über .gitignore ausgeschlossen."
+    Hinweis "infisical-zugang, .env-Dateien, Zertifikate, .venv und .idea sind über .gitignore ausgeschlossen."
     $ok = "$(Read-Host 'Ersten Stand so committen und hochladen? (j/n)')".Trim().ToLower()
     if ($ok -ne "j" -and $ok -ne "ja") {
         Abbruch "Nicht bestätigt - lokal ist ein Git-Ordner angelegt, aber nichts committet und nichts hochgeladen."

@@ -1,4 +1,5 @@
-# Nur requirements.txt und web/ werden ins Image kopiert
+# Nur requirements.txt, web/ und deploy/mit-infisical.sh werden ins Image kopiert
+infisical-zugang
 .env
 .env.*
 *.pem

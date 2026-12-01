@@ -1,10 +1,12 @@
-# Geheimnisse und Serverdaten
+# Geheimnisse und Serverdaten – alle Werte stehen in Infisical
+infisical-zugang
 .env
 .env.*
-!.env.example
-
 *.pem
 sicherungen/
+# alte Vorlagen aus der Zeit vor Infisical (bitte löschen, falls noch vorhanden)
+env-server.example
+env-test.example
 
 # Python
 __pycache__/
