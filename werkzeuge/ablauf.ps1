@@ -56,7 +56,7 @@ function Wert([string] $Variable, [string] $Standard) {
 }
 
 # >>> Hier einmalig den Server eintragen (Benutzer@IP), z. B. "administrator@192.168.0.50"
-$StandardServer = "BENUTZER@SERVER-IP"
+$StandardServer = "docutago@192.168.0.50"   # srvpdf01
 # <<<
 
 $Server     = Wert "ABLAUF_SERVER" $StandardServer

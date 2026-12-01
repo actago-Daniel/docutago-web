@@ -32,16 +32,19 @@ beide Adressen. Läuft der Test nicht, antwortet nur dessen Adresse mit Fehler 5
 - PyCharm (optional)
 - Git und GitHub CLI: `winget install GitHub.cli`, PowerShell neu öffnen, `gh auth login`
 - Infisical-CLI: `winget install infisical`, PowerShell neu öffnen,
-  `infisical login` (bei selbst betriebenem Infisical: `infisical login --domain https://<adresse>`)
+  `infisical login --domain https://intern-infisical.actago.de`
 
 ## Infisical einrichten (einmalig)
 
 Alle Werte stehen in Infisical. Welche es gibt, steht (nur mit Namen) in
 `deploy/infisical-schluessel.txt` – `install-linux.sh` prüft danach, ob alles da ist.
 
-1. **Projekt** `docutago-web` anlegen, Umgebungen `dev`, `staging`, `prod`.
-   Die Projekt-ID in `.infisical.json` bei `workspaceId` eintragen (statt `PROJEKT-ID-EINTRAGEN`)
-   und in `infisical-zugang` auf dem Server.
+1. **Projekt** „Docutago“ auf https://intern-infisical.actago.de (ID `0b8a8148-2b3d-451b-ac4d-0729dd809bdd`,
+   steht schon in `.infisical.json` und `infisical-zugang.example`), Umgebungen `dev`, `staging`, `prod`.
+   **Stand 30.11.2026 angelegt:** prod und staging je `DOCUTAGO_SESSION_SECRET`, `POSTGRES_PASSWORD`
+   (Zufallswerte), `DOCUTAGO_ZOHO_REDIRECT_URI`; dev `DOCUTAGO_ZOHO_REDIRECT_URI`; prod `/server` mit
+   `APP_DOMAIN`, `APP_DOMAIN_TEST`, `BACKUP_TAGE`. **Fehlt noch:** `DOCUTAGO_ZOHO_CLIENT_ID` und
+   `_SECRET` in allen drei Umgebungen.
 2. **Werte im Ordner `/`** (bekommen die Container beim Start):
 
    | Name | dev | staging | prod |
