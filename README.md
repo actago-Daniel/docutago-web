@@ -369,6 +369,18 @@ Regeln (Plan 5.4), geprüft vom Import-Wächter `core/tests/test_grenzen.py`:
 
 Die Tests liegen in `core/tests/` und laufen mit `pytest` (und damit in `ablauf`) automatisch mit.
 
+Bisher im Kern:
+
+| Teil | Inhalt |
+| --- | --- |
+| `core/ports.py`, `core/errors.py` | Schnittstellen zur Umgebung, Fehlerklasse für Meldungen |
+| `core/zoho/client.py` | Zoho-Client der .exe (`ZohoCRM`), wörtlich übernommen – CRM, Projects, Anhänge, COQL |
+| `core/zoho/auth.py` | Token-Erneuerung bei Zoho, **ohne** eingebauten Client: ID und Secret kommen aus Infisical |
+| `core/zoho/sitzung.py` | `ZohoSitzung` ersetzt das Hauptfenster der .exe gegenüber dem Ladecode und holt Tokens über den `TokenStore`; `ZohoTokenSpeicher` erneuert das Access-Token aus dem Refresh-Token |
+
+Kopierter Code bleibt wörtlich, auch wenn ruff daran etwas auszusetzen hätte – die Ausnahmen
+stehen je Datei in `pyproject.toml` (`per-file-ignores`).
+
 ## Entwicklungsdoku in Obsidian
 
 `werkzeuge\obsidian_doku.py` schreibt die Doku in den Vault **`C:\Projekte\DocutagoWeb-Doku`**
@@ -425,4 +437,4 @@ sobald es `web/app/<modul>/` gibt.
 
 Token-Speicher mit Verschlüsselung und Refresh-Token (Plan 4.3), DRACOON-Verbindung, CSRF-Token für Formulare, Sitzungen in
 der Datenbank, Job-Tabelle und Datenbank-Migrationen, Überwachung mit Uptime Kuma/ntfy (E14),
-Fachmodule. Im Kern bisher nur die Ports und `errors.py` – die Clients (Zoho, DRACOON) folgen als nächstes.
+Fachmodule. Im Kern bisher Ports, `errors.py` und der Zoho-Client; DRACOON-Client und Qualitago-Ladecode folgen.
