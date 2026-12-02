@@ -20,3 +20,5 @@ select = ["E", "F", "W", "B"]
 # damit Änderungen der .exe leicht nachgezogen werden können.
 "core/zoho/client.py" = ["B023", "E401", "E501", "E701", "E722", "F401", "F541", "F811"]
 "core/dracoon/client.py" = ["E501", "F401", "F541"]
+"core/qm/*.py" = ["B904", "E402", "E501"]
+"core/tests/qm/*.py" = ["E501", "F401"]

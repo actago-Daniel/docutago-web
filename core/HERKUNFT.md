@@ -22,3 +22,10 @@ Stand der .exe: `_info.py` → `__version__` 6.6.8, baramundi 0.5.4.5.
 | – | `util/dracoon_login.py`, `util/dracoon_service_auth.py` | – | **nicht übernommen**: Anmeldung über lokalen Empfänger/Browser/Keyring bzw. Dienstkonto gibt es im Web nicht; DRACOON-Anmeldung je Nutzer kommt in Phase 3 |
 | `tests/test_zoho.py` | `tests/test_qualitago_headless.py` (ZohoTokenSessionTests, ZohoAuthTests) | 6.6.8 | auf TokenStore/ZohoSitzung angepasst, dazu 401-Wiederholung im Client und Prüfung „keine Zugangsdaten im Kern“ |
 | `tests/test_dracoon.py` | – (neu) | – | Token je Anfrage, 401-Wiederholung, Wiederholung nur beim Lesen, Namensbereinigung wie in der .exe |
+| `qm/*.py` (23 Dateien) | `services/qm/*.py` | 6.6.8 | nur Import-Zeilen (`services.qm` → `core.qm`, `util.*` → `core.zoho`/`core.dracoon`/`core.errors`); sonst wörtlich. Ausnahmen siehe die nächsten zwei Zeilen. ruff-Ausnahmen in `pyproject.toml` |
+| `qm/headless_load.py` | `services/qm/headless_load.py` | 6.6.8 | `ZohoTokenSession` ohne eingebauten Zoho-Client als Standard (Client-ID/Secret Pflicht); `load_published_snapshot` nimmt wahlweise `dracoon_client=` (z. B. `DracoonSitzungsClient`) statt eines Tokens |
+| `qm/calls_cache.py` | `services/qm/calls_cache.py` | 6.6.8 | **Fehlerbehebung**: `_connect` schließt die SQLite-Verbindung jetzt (wie `snapshot_repository._connect` in der .exe); vorher blieben Verbindungen offen (ResourceWarning unter Python 3.14). In der .exe nicht geändert |
+| `tests/qm/*.py` (30 Dateien) | `tests/test_*.py` (Qualitago) | 6.6.8 | nur Modulnamen ersetzt; zusätzlich Client-ID/Secret für `ZohoTokenSession` und ein Test für `dracoon_client=` |
+| `tests/qm/test_qualitago_headless.py` | `tests/test_qualitago_headless.py` | 6.6.8 | nur die Kern-Teile; weggelassen: Qt-Importprüfung, Fehlerfenster, Dienstkonto, .env-Datei, Server-Skript |
+| – | `tests/test_project_start_detail.py`, `tests/test_qualitago_room_snapshot.py` | – | **nicht übernommen**: brauchen die Qt-Oberfläche bzw. `controllers` |
+| – | `scripts/qualitago_tagesstand.py` | – | **nicht übernommen**: Nachtlauf bleibt vorerst auf SARTAGO (Plan Phase 4: später Nachtlauf in der Web-App) |
