@@ -1,9 +1,8 @@
 {% extends "base.html" %}
-{% block kopf %}
-<form method="post" action="/logout"><span class="hinweis">{{ user.email }}</span> <button type="submit">Abmelden</button></form>
-{% endblock %}
+{% from "_symbole.html" import symbol %}
 {% block inhalt %}
 <h1>Hallo {{ user.name }}</h1>
+<p class="unterzeile">Deine Module in Docutago. Was hier ausgegraut ist, nutzt du noch wie gewohnt in der Docutago-.exe.</p>
 
 <div class="verbindungen">
   {% if user.quelle == "zoho" %}
@@ -25,23 +24,20 @@
     {% for k in kacheln %}
       {% if k.aktiv %}
         <a class="kachel" href="{{ k.modul.pfad }}">
-          <strong>{{ k.modul.titel }}</strong>
+          <div class="kachel-kopf">{{ symbol(k.modul.key, 22) }}<strong>{{ k.modul.titel }}</strong></div>
           <span>{{ k.modul.beschreibung }}</span>
-          <em class="status ok">{{ k.hinweis }}</em>
+          <em class="status">{{ k.hinweis }}</em>
         </a>
       {% else %}
         <div class="kachel aus" aria-disabled="true">
-          <strong>{{ k.modul.titel }}</strong>
+          <div class="kachel-kopf">{{ symbol(k.modul.key, 22) }}<strong>{{ k.modul.titel }}</strong></div>
           <span>{{ k.modul.beschreibung }}</span>
           <em class="status">{{ k.hinweis }}</em>
         </div>
       {% endif %}
     {% endfor %}
   </div>
-  <p class="hinweis">Die Module ziehen nacheinander ins Web um. Bis dahin nutzt du sie wie gewohnt in der Docutago-.exe.</p>
 {% else %}
   <p>Für dich sind noch keine Module freigegeben. Rechte vergibt die Verwaltung im Admin-Panel.</p>
 {% endif %}
-
-<p class="hinweis fuss"><a href="/system">Systemprüfung und deine Rechte</a></p>
 {% endblock %}

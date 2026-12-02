@@ -63,3 +63,38 @@ def pruefe_recht(request: Request, view: str, stufe: str = "lesen") -> tuple[dic
     if not rechte.darf(vorhanden, view, stufe):
         raise KeinZugriff(403, "Kein Zugriff", recht_fehlt_text(view, stufe))
     return user, vorhanden
+
+
+# ---------------------------------------------------------------- Navigationsleiste
+
+
+def nav_daten(vorhanden: dict[str, str], aktiv: str) -> dict:
+    """Einträge der Navigationsleiste (templates/_navigation.html) für eine Person.
+
+    ``aktiv``: „start“, „system“, ein Modul-Key („qualitago“) oder Modul/Unterseite
+    („qualitago/katalog“). Module ohne Recht fehlen; Module, die noch nicht im Web sind,
+    stehen ausgegraut da („in der .exe“). Unterseiten erscheinen nur beim aktiven Modul.
+    """
+    from . import module  # hier, damit module.py frei von Web-Abhängigkeiten bleibt
+
+    modul_aktiv, _, unter_aktiv = aktiv.partition("/")
+    eintraege = []
+    for m in module.MODULE:
+        if not rechte.darf(vorhanden, m.recht, m.stufe):
+            continue
+        offen = m.key == modul_aktiv
+        eintraege.append({
+            "key": m.key, "titel": m.nav_titel, "pfad": m.pfad, "aktiv": offen and not unter_aktiv,
+            "offen": offen,
+            "unterseiten": [{"key": u.key, "titel": u.titel, "pfad": u.pfad, "schritt": u.schritt,
+                             "aktiv": u.key == unter_aktiv} for u in m.unterseiten] if offen else [],
+        })
+    return {"aktiv": aktiv, "module": eintraege}
+
+
+def seite(request: Request, vorlage: str, *, user: dict, vorhanden: dict[str, str], aktiv: str,
+          status_code: int = 200, **werte):
+    """Seite mit Navigationsleiste ausgeben."""
+    return templates.TemplateResponse(request, vorlage, {
+        "user": user, "nav": nav_daten(vorhanden, aktiv), **werte,
+    }, status_code=status_code)

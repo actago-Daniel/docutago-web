@@ -1,82 +1,30 @@
 <!doctype html>
-<html lang="de">
+<html lang="de"{% if umgebung() == "staging" %} data-test{% endif %}>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% if umgebung() == "staging" %}[TEST] {% endif %}Docutago</title>
-  <script src="/static/htmx.min.js"></script>
-  <style>
-    body { font-family: "Segoe UI", Calibri, sans-serif; margin: 0; background: #f6f6f4; color: #222; }
-    header { background: #fff; border-bottom: 1px solid #ddd; padding: 12px 24px; display: flex; justify-content: space-between; align-items: center; }
-    header a { color: inherit; text-decoration: none; }
-    main { max-width: 960px; margin: 32px auto; background: #fff; padding: 24px 32px; border: 1px solid #ddd; border-radius: 8px; }
-    button { padding: 8px 16px; border-radius: 6px; border: 1px solid #888; background: #fff; cursor: pointer; }
-    button.primaer { background: #e5551b; color: #fff; border-color: #e5551b; }
-    input { padding: 8px; width: 100%; box-sizing: border-box; margin: 8px 0 16px; }
-    .balken { height: 12px; background: #eee; border-radius: 6px; overflow: hidden; }
-    .balken > div { height: 100%; background: #e5551b; }
-    .fehler { color: #b00020; }
-    .hinweis { color: #666; font-size: 0.9em; }
-    .fuss { margin-top: 32px; }
-    h2 { font-size: 1.1em; margin-top: 28px; }
-    table.rechte { border-collapse: collapse; }
-    table.rechte td { padding: 4px 16px 4px 0; border-bottom: 1px solid #eee; }
-    .testbalken { background: #b00020; color: #fff; text-align: center; padding: 6px 12px; font-weight: 600; letter-spacing: 0.05em; }
-
-    /* Übersicht: Verbindungen und Modul-Kacheln (wie die Knöpfe der .exe) */
-    .verbindungen { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0 24px; }
-    .verbindung { font-size: 0.85em; padding: 4px 10px; border-radius: 999px; background: #f0f0ee; color: #555; border: 1px solid #ddd; }
-    .verbindung.ok { background: #e8f5ec; color: #1e6b37; border-color: #bfe3ca; }
-    .verbindung.warn { background: #fff4e5; color: #8a4b00; border-color: #f3d19e; }
-    .meldung { background: #e8f5ec; border: 1px solid #bfe3ca; color: #1e6b37; padding: 8px 12px; border-radius: 6px; }
-    .kacheln { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 16px; margin-bottom: 16px; }
-    .kachel { display: flex; flex-direction: column; gap: 8px; min-height: 130px; padding: 16px; border: 1px solid #ddd; border-radius: 8px;
-              background: #fff; color: inherit; text-decoration: none; }
-    .kachel strong { font-size: 1.02em; }
-    .kachel span { font-size: 0.88em; color: #555; flex: 1; }
-    .kachel .status { font-style: normal; font-size: 0.8em; }
-    a.kachel { border-color: #e5551b; }
-    a.kachel:hover, a.kachel:focus { background: #fff6f2; outline: none; box-shadow: 0 0 0 2px #e5551b33; }
-    a.kachel .status { color: #1e6b37; }
-    .kachel.aus { background: #fafaf8; color: #888; cursor: default; }
-    .kachel.aus span, .kachel.aus .status { color: #999; }
-
-    /* Qualitago (web/app/templates/qualitago) */
-    main.breit { max-width: 1440px; }
-    .q-kopf { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
-    .q-logo { width: 40px; height: 40px; border-radius: 8px; background: #e5551b; color: #fff; font-weight: 700;
-              font-size: 22px; display: flex; align-items: center; justify-content: center; }
-    .q-zurueck { margin-left: auto; }
-    .q-rahmen { display: flex; gap: 24px; align-items: flex-start; }
-    .q-leiste { flex: 0 0 190px; display: flex; flex-direction: column; gap: 6px; }
-    .q-leiste-titel { margin-bottom: 4px; }
-    .q-bereich { display: flex; flex-direction: column; padding: 8px 10px; border-radius: 6px; border: 1px solid transparent;
-                 color: inherit; text-decoration: none; }
-    .q-bereich span { font-size: 0.82em; color: #666; }
-    a.q-bereich:hover { background: #fff6f2; }
-    .q-bereich.aktiv { background: #fff1ea; border-color: #f3c3ad; }
-    .q-bereich.aus { color: #aaa; cursor: default; }
-    .q-bereich.aus span { color: #bbb; }
-    .q-inhalt { flex: 1; min-width: 0; }
-    .q-hinweisleiste { background: #f6f6f4; border: 1px solid #e6e6e2; border-radius: 6px; padding: 6px 10px; font-size: 0.85em; color: #555; }
-    .q-filter { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end; margin: 12px 0; }
-    .q-filter label { display: flex; flex-direction: column; font-size: 0.85em; color: #555; gap: 4px; }
-    .q-filter select, .q-filter input { padding: 6px 8px; margin: 0; width: auto; min-width: 180px; border: 1px solid #ccc; border-radius: 6px; }
-    .q-filter input[type=search] { min-width: 280px; }
-    .q-tabelle-rahmen { overflow-x: auto; }
-    .q-tabelle { border-collapse: collapse; width: 100%; font-size: 0.86em; }
-    .q-tabelle th { text-align: left; background: #f6f6f4; position: sticky; top: 0; padding: 8px; border-bottom: 1px solid #ddd; white-space: nowrap; }
-    .q-tabelle td { padding: 8px; border-bottom: 1px solid #eee; vertical-align: top; }
-    .q-tabelle tbody tr:hover { background: #fafaf8; }
-    .q-tabelle td.zahl { text-align: right; font-variant-numeric: tabular-nums; }
-    .ampel-orange { color: #b45f00; }
-    .ampel-rot { color: #b00020; }
-    .ampel-eskalation { color: #6a1b9a; }
-  </style>
+  <title>{% if umgebung() == "staging" %}[TEST] {% endif %}{% block titel %}{% endblock %}Docutago</title>
+  <link rel="icon" href="/static/bilder/favicon.ico" sizes="any">
+  <link rel="icon" type="image/png" sizes="32x32" href="/static/bilder/favicon-32.png">
+  <link rel="apple-touch-icon" href="/static/bilder/apple-touch-icon.png">
+  <script>
+    // Hell/Dunkel und Leiste auf/zu vor dem ersten Zeichnen setzen – kein Aufblitzen
+    (function () {
+      var w = 'auto', n = 'auf';
+      try { w = localStorage.getItem('actago-theme') || 'auto'; n = localStorage.getItem('docutago-nav') || 'auf'; } catch (e) {}
+      if (w === 'auto') w = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      document.documentElement.setAttribute('data-theme', w);
+      document.documentElement.setAttribute('data-nav', n === 'zu' ? 'zu' : 'auf');
+    })();
+  </script>
+  <link rel="stylesheet" href="/static/docutago.css">
+  <link rel="stylesheet" href="/static/navleiste.css">
+  <script src="/static/htmx.min.js" defer></script>
+  <script src="/static/navleiste.js" defer></script>
 </head>
 <body>
   {% if umgebung() == "staging" %}<div class="testbalken">TESTUMGEBUNG – keine echten Daten eingeben</div>{% endif %}
-  <header><a href="/"><strong>Docutago</strong></a>{% block kopf %}{% endblock %}</header>
-  <main class="{% block main_klasse %}{% endblock %}">{% block inhalt %}{% endblock %}</main>
+  {% if nav is defined and user %}{% include "_navigation.html" %}{% endif %}
+  {% block rahmen %}<main class="{% block main_klasse %}{% endblock %}">{% block inhalt %}{% endblock %}</main>{% endblock %}
 </body>
 </html>

@@ -1,8 +1,9 @@
 """Qualitago im Web (Phase 4) – Seiten des QM-Bereichs.
 
-Aufbau wie in der .exe (README QM-01): eigener Bereich mit Seitenleiste „Arbeitsbereiche“
-– Dashboard, Berater, CRM-Portfolio, Prüfkatalog. Die Fachlogik kommt unverändert aus
-``core/qm`` (aus der .exe übernommen); hier liegt nur die Web-Oberfläche.
+Funktionen wie in der .exe (README QM-01 bis QM-12), Oberfläche eigenständig: Die
+Arbeitsbereiche (Dashboard, Beratervergleich, CRM-Portfolio, Prüfkatalog) stehen als
+Unterseiten unter „Qualitago“ in der Navigationsleiste (module.QUALITAGO_BEREICHE). Die
+Fachlogik kommt unverändert aus ``core/qm`` (aus der .exe übernommen).
 
 Schritte (jeweils einzeln ausgerollt):
   Q1  Bereich, Navigation, Prüfkatalog (QM-01, QM-10)            ← dieser Stand
@@ -25,29 +26,12 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 
 from core.qm.reference_data import QUALITY_REQUIREMENTS
 
-from .gemeinsam import current_user, pruefe_recht, templates
+from .gemeinsam import current_user, pruefe_recht, seite, templates
+from .module import QUALITAGO_BEREICHE as BEREICHE
 
 router = APIRouter(prefix="/qualitago")
 
 RECHT = "qualitago"
-
-
-@dataclass(frozen=True)
-class Bereich:
-    key: str
-    titel: str
-    untertitel: str
-    pfad: str | None  # None = kommt in einem späteren Schritt
-    schritt: str
-
-
-# Seitenleiste wie in der .exe („Arbeitsbereiche“)
-BEREICHE: tuple[Bereich, ...] = (
-    Bereich("dashboard", "Dashboard", "Meine Prioritäten", None, "Q6"),
-    Bereich("berater", "Berater", "Beratervergleich", None, "Q6"),
-    Bereich("portfolio", "CRM-Portfolio", "Vertragsbestand", None, "Q3"),
-    Bereich("katalog", "Prüfkatalog", "Regeln & Kriterien", "/qualitago/katalog", "Q1"),
-)
 
 
 # ---------------------------------------------------------------- Prüfkatalog (QM-10)
@@ -100,11 +84,10 @@ def katalog_filtern(prozess: str = "", quelle: str = "", suche: str = "") -> lis
 # ---------------------------------------------------------------- Seiten
 
 
-def _seite(request: Request, vorlage: str, aktiv: str, **werte):
-    user, _ = pruefe_recht(request, RECHT, "lesen")
-    return templates.TemplateResponse(request, vorlage, {
-        "user": user, "bereiche": BEREICHE, "aktiv": aktiv, "anzahl_kriterien": len(KATALOG), **werte,
-    })
+def _seite(request: Request, vorlage: str, bereich: str, **werte):
+    user, vorhanden = pruefe_recht(request, RECHT, "lesen")
+    return seite(request, vorlage, user=user, vorhanden=vorhanden, aktiv=f"qualitago/{bereich}",
+                 anzahl_kriterien=len(KATALOG), **werte)
 
 
 @router.get("", response_class=HTMLResponse)

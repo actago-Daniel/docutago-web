@@ -134,4 +134,36 @@ def test_systemseite_zeigt_rechte(panel):
     seite = angemeldet().get("/system")
     assert seite.status_code == 200
     assert "Deine Rechte" in seite.text and "lesen" in seite.text
-    assert "Zur Übersicht" in seite.text
+    assert 'aria-current="page"' in seite.text and 'href="/system"' in seite.text
+
+
+# ---------------------------------------------------------------- Navigationsleiste
+
+
+def test_leiste_zeigt_module_nach_recht_und_stand(panel):
+    panel.return_value = Antwort(200, [zeile("docutago", "lesen"), zeile("qualitago", "lesen")])
+    seite = angemeldet().get("/").text
+    assert 'class="navleiste"' in seite
+    assert '<a class="nl-eintrag" href="/qualitago"' in seite  # im Web: Link
+    assert "Tätigkeitsbericht" in seite and '<span class="nl-chip">exe</span>' in seite  # noch in der .exe
+    assert "Dokumentenabgleich" not in seite  # kein Recht → fehlt auch in der Leiste
+    assert "Prüfkatalog" not in seite  # Unterseiten nur beim aktiven Modul
+
+
+def test_leiste_zeigt_unterseiten_des_aktiven_moduls(monkeypatch):
+    monkeypatch.setattr(settings, "admin_panel_api_key", SecretStr(""))
+    seite = angemeldet().get("/qualitago/katalog").text
+    assert '<a class="nl-eintrag offen" href="/qualitago"' in seite
+    assert '<a class="nl-eintrag aktiv" href="/qualitago/katalog"' in seite
+    assert "Beratervergleich" in seite and "folgt" in seite
+
+
+def test_nav_daten_ohne_seite():
+    from web.app.gemeinsam import nav_daten
+
+    nav = nav_daten({"docutago": "lesen", "qualitago": "lesen"}, "qualitago/katalog")
+    keys = [m["key"] for m in nav["module"]]
+    assert keys == ["basisinfo", "basisinfo_import", "taetigkeitsbericht", "dokumente", "qualitago"]
+    qm = nav["module"][-1]
+    assert qm["offen"] and not qm["aktiv"]
+    assert [u["key"] for u in qm["unterseiten"] if u["aktiv"]] == ["katalog"]

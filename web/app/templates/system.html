@@ -1,19 +1,16 @@
 {% extends "base.html" %}
-{% block kopf %}
-<form method="post" action="/logout"><span class="hinweis">{{ user.email }}</span> <button type="submit">Abmelden</button></form>
-{% endblock %}
+{% block titel %}Systemprüfung – {% endblock %}
+{% block main_klasse %}schmal{% endblock %}
 {% block inhalt %}
-<p><a href="/">← Zur Übersicht</a></p>
 <h1>Systemprüfung</h1>
-{% if user.quelle == "zoho" %}
-  <p>Angemeldet über Zoho (CRM-Benutzer {{ user.crm_user_id }}).</p>
-{% else %}
-  <p class="hinweis">Angemeldet mit der lokalen Test-Anmeldung.</p>
-{% endif %}
-
+<p class="unterzeile">
+  {% if user.quelle == "zoho" %}Angemeldet über Zoho als {{ user.email }} (CRM-Benutzer {{ user.crm_user_id }}).
+  {% else %}Angemeldet mit der lokalen Test-Anmeldung.{% endif %}
+</p>
 {% if meldung %}<p class="meldung">{{ meldung }}</p>{% endif %}
 
-<h2>Zoho-Verbindung</h2>
+<div class="karte">
+<h2 style="margin-top:0">Zoho-Verbindung</h2>
 {% if user.quelle != "zoho" %}
   <p class="hinweis">Lokale Test-Anmeldung – ohne Zoho.</p>
 {% elif zoho_gespeichert %}
@@ -28,8 +25,10 @@
 {% else %}
   <p>Es ist keine Zoho-Anmeldung gespeichert. Bitte abmelden und erneut mit Zoho anmelden.</p>
 {% endif %}
+</div>
 
-<h2>Deine Rechte</h2>
+<div class="karte" style="margin-top:16px">
+<h2 style="margin-top:0">Deine Rechte</h2>
 {% if panel_aktiv %}
   <p class="hinweis">Aus dem Admin-Panel – Änderungen dort wirken hier nach spätestens 10 Sekunden.</p>
 {% else %}
@@ -40,8 +39,10 @@
     <tr><td>{{ name }}</td><td>{{ stufe }}</td></tr>
   {% endfor %}
 </table>
+</div>
 
-<h2>Test für den Hintergrundjob</h2>
+<div class="karte" style="margin-top:16px">
+<h2 style="margin-top:0">Test für den Hintergrundjob</h2>
 <p>Der Job läuft im Worker, diese Seite zeigt nur den Fortschritt.</p>
 {% if darf_jobs %}
   <button class="primaer" hx-post="/jobs/demo" hx-target="#job" hx-swap="innerHTML">Test-Job starten</button>
@@ -49,5 +50,6 @@
   <p class="hinweis">Zum Starten brauchst du „Docutago“ mit der Stufe „bearbeiten“.</p>
 {% endif %}
 <div id="job" style="margin-top: 16px;"></div>
-<p class="hinweis" style="margin-top: 32px;">Zustand von Datenbank und redis: <a href="/health">/health</a></p>
+<p class="hinweis" style="margin-top: 24px;">Zustand von Datenbank und redis: <a href="/health">/health</a></p>
+</div>
 {% endblock %}

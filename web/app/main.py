@@ -37,7 +37,7 @@ from rq.job import Job
 from starlette.middleware.sessions import SessionMiddleware
 
 from . import datenbank, module, qualitago, rechte, tokenspeicher, zoho_oauth
-from .gemeinsam import KeinZugriff, current_user, pruefe_recht, recht_fehlt_text, templates
+from .gemeinsam import KeinZugriff, current_user, pruefe_recht, recht_fehlt_text, seite, templates
 from .jobs import demo_job
 from .settings import settings
 
@@ -147,11 +147,9 @@ def index(request: Request):
     if not current_user(request):
         return RedirectResponse("/login", status_code=303)
     user, vorhanden = pruefe_recht(request, "docutago", "lesen")
-    return templates.TemplateResponse(request, "index.html", {
-        "user": user,
-        "kacheln": module.kacheln(vorhanden),
-        "zoho_gespeichert": zoho_status(user["email"]) if user.get("quelle") == "zoho" else None,
-    })
+    return seite(request, "index.html", user=user, vorhanden=vorhanden, aktiv="start",
+                 kacheln=module.kacheln(vorhanden),
+                 zoho_gespeichert=zoho_status(user["email"]) if user.get("quelle") == "zoho" else None)
 
 
 @app.get("/system", response_class=HTMLResponse)
@@ -161,14 +159,12 @@ def system(request: Request):
         return RedirectResponse("/login", status_code=303)
     user, vorhanden = pruefe_recht(request, "docutago", "lesen")
     meine_rechte = [(v.label, vorhanden[v.key]) for v in rechte.VIEWS if v.key in vorhanden]
-    return templates.TemplateResponse(request, "system.html", {
-        "user": user,
-        "meine_rechte": meine_rechte,
-        "darf_jobs": rechte.darf(vorhanden, "docutago", "bearbeiten"),
-        "panel_aktiv": settings.admin_panel_aktiv,
-        "zoho_gespeichert": zoho_status(user["email"]) if user.get("quelle") == "zoho" else None,
-        "meldung": request.session.pop("meldung", None),
-    })
+    return seite(request, "system.html", user=user, vorhanden=vorhanden, aktiv="system",
+                 meine_rechte=meine_rechte,
+                 darf_jobs=rechte.darf(vorhanden, "docutago", "bearbeiten"),
+                 panel_aktiv=settings.admin_panel_aktiv,
+                 zoho_gespeichert=zoho_status(user["email"]) if user.get("quelle") == "zoho" else None,
+                 meldung=request.session.pop("meldung", None))
 
 
 @app.post("/system/zoho-trennen")

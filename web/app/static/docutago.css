@@ -1,0 +1,136 @@
+/* =========================================================================
+   Docutago Web – Farben und Bausteine aller Seiten
+   Farben wie in der Büro App (actago-Orange), hell und dunkel. Die Wahl steht in
+   localStorage unter „actago-theme“ (light/dark/auto) und wird vor dem ersten
+   Zeichnen als <html data-theme="…"> gesetzt (templates/base.html).
+   Alles passt sich der Breite an (Zoom, kleine Fenster): Raster mit auto-fill,
+   Tabellen scrollen waagrecht in ihrem Rahmen, Filter brechen um.
+   Navigationsleiste: static/navleiste.css
+   ========================================================================= */
+
+:root {
+  color-scheme: light;
+  --brand: #ff941a; --brand-2: #fa5417; --marine: #1c2233;
+  --bg: #f4f3f1; --bg-2: #faf9f7; --bg-3: #efedea; --card: #ffffff;
+  --ink: #2b2b2b; --ink-2: #4a4a4a; --muted: #6d6a66;
+  --line: #e6e3de; --line-2: #cfcbc4;
+  --accent: #e0700f; --accent-ink: #ffffff;
+  --accent-soft: #fff1e3; --accent-soft-ink: #9a4a00;
+  --err-bg: #fdeae6; --err-ink: #b7301c; --ok-bg: #e6f5ec; --ok-ink: #1a7a43; --ok-line: #b9e2c9;
+  --warn-bg: #fff3e0; --warn-ink: #9a4a00; --warn-line: #f5d5a8;
+  --info-bg: #e7f0f9; --info-ink: #24659a; --info-line: #bcd6ee;
+  --rot: #b7301c; --orange: #b45f00; --eskalation: #6a1b9a;
+  --shadow: 0 1px 2px rgba(30, 20, 10, .05), 0 8px 24px -12px rgba(30, 20, 10, .18);
+  --radius: 10px;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #1c1a17; --bg-2: #211f1c; --bg-3: #2d2a26; --card: #262320;
+  --ink: #f1ede8; --ink-2: #d6d1ca; --muted: #a39d95;
+  --line: #37332e; --line-2: #4a453f;
+  --accent: #ff9a2e; --accent-ink: #1c1a17;
+  --accent-soft: #3a2a17; --accent-soft-ink: #ffc07a;
+  --err-bg: #3e1f19; --err-ink: #ff8c74; --ok-bg: #1b3326; --ok-ink: #5fd48f; --ok-line: #2c5b3d;
+  --warn-bg: #3b2a12; --warn-ink: #ffbf66; --warn-line: #6b4a1c;
+  --info-bg: #182a3a; --info-ink: #7dbbf0; --info-line: #244868;
+  --rot: #ff8c74; --orange: #ffbf66; --eskalation: #d0a2f7;
+  --shadow: 0 1px 2px rgba(0, 0, 0, .35), 0 8px 24px -12px rgba(0, 0, 0, .6);
+}
+
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink);
+  font: 15px/1.5 "Segoe UI", "Lato", system-ui, -apple-system, sans-serif;
+}
+a { color: var(--accent); }
+img { max-width: 100%; }
+
+/* Seite: fließend breit, mit Höchstbreite; schmale Fenster bekommen weniger Rand */
+main { width: 100%; max-width: 1320px; margin: 0 auto; padding: 24px clamp(14px, 3vw, 32px) 64px; }
+main.schmal { max-width: 880px; }
+h1 { font-size: clamp(1.4rem, 1.1rem + 1vw, 1.9rem); line-height: 1.2; margin: 0 0 6px; }
+h2 { font-size: 1.1rem; margin: 28px 0 10px; }
+.unterzeile { color: var(--muted); margin: 0 0 20px; }
+.hinweis { color: var(--muted); font-size: .9em; }
+.fehler { color: var(--err-ink); }
+.karte { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: clamp(14px, 2vw, 24px); box-shadow: var(--shadow); }
+
+button, .knopf {
+  display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 9px;
+  border: 1px solid var(--line-2); background: var(--card); color: var(--ink); cursor: pointer;
+  font: inherit; font-size: .95em; text-decoration: none;
+}
+button:hover, .knopf:hover { border-color: var(--accent); color: var(--accent); }
+button.primaer, .knopf.primaer { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+button.primaer:hover, .knopf.primaer:hover { filter: brightness(1.05); color: var(--accent-ink); }
+input, select, textarea {
+  font: inherit; color: var(--ink); background: var(--card); border: 1px solid var(--line-2); border-radius: 8px; padding: 8px 10px;
+}
+input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; border-color: var(--accent); }
+
+.meldung { background: var(--ok-bg); border: 1px solid var(--ok-line); color: var(--ok-ink); padding: 10px 14px; border-radius: var(--radius); }
+.testbalken { background: #b7301c; color: #fff; text-align: center; padding: 6px 12px; font-weight: 700; letter-spacing: .05em; font-size: 13px; }
+
+/* Fortschritt (Hintergrundjobs) */
+.balken { height: 10px; background: var(--bg-3); border-radius: 6px; overflow: hidden; }
+.balken > div { height: 100%; background: var(--accent); transition: width .3s; }
+
+/* Verbindungen (Startseite) */
+.verbindungen { display: flex; gap: 8px; flex-wrap: wrap; margin: 6px 0 22px; }
+.verbindung { font-size: .82em; padding: 4px 10px; border-radius: 999px; background: var(--bg-3); color: var(--muted); border: 1px solid var(--line); }
+.verbindung.ok { background: var(--ok-bg); color: var(--ok-ink); border-color: var(--ok-line); }
+.verbindung.warn { background: var(--warn-bg); color: var(--warn-ink); border-color: var(--warn-line); }
+
+/* Modul-Kacheln (Startseite) */
+.kacheln { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); gap: 14px; margin-bottom: 16px; }
+.kachel {
+  display: flex; flex-direction: column; gap: 8px; min-height: 140px; padding: 16px; border: 1px solid var(--line);
+  border-radius: var(--radius); background: var(--card); color: inherit; text-decoration: none; box-shadow: var(--shadow);
+}
+.kachel-kopf { display: flex; align-items: center; gap: 10px; }
+.kachel-kopf svg { color: var(--accent); flex: none; }
+.kachel strong { font-size: 1.02em; }
+.kachel span { font-size: .88em; color: var(--muted); flex: 1; }
+.kachel .status { font-style: normal; font-size: .8em; }
+a.kachel { border-color: var(--accent); }
+a.kachel:hover, a.kachel:focus-visible { background: var(--accent-soft); outline: none; }
+a.kachel .status { color: var(--ok-ink); font-weight: 700; }
+.kachel.aus { background: var(--bg-2); box-shadow: none; color: var(--muted); cursor: default; }
+.kachel.aus .kachel-kopf svg { color: var(--muted); }
+
+/* Tabellen: scrollen in ihrem Rahmen, statt die Seite zu sprengen */
+.tabelle-rahmen { overflow-x: auto; border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); }
+.tabelle { border-collapse: collapse; width: 100%; font-size: .88em; }
+.tabelle th { text-align: left; background: var(--bg-2); padding: 9px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; position: sticky; top: 0; }
+.tabelle td { padding: 9px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.tabelle tbody tr:last-child td { border-bottom: 0; }
+.tabelle tbody tr:hover { background: var(--bg-2); }
+.tabelle td.zahl { text-align: right; font-variant-numeric: tabular-nums; }
+.tabelle td.breit { min-width: 220px; }
+table.rechte { border-collapse: collapse; }
+table.rechte td { padding: 5px 18px 5px 0; border-bottom: 1px solid var(--line); }
+.ampel-orange { color: var(--orange); }
+.ampel-rot { color: var(--rot); }
+.ampel-eskalation { color: var(--eskalation); }
+
+/* Filterzeile: bricht bei schmalen Fenstern um */
+.filter { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end; margin: 14px 0; }
+.filter label { display: flex; flex-direction: column; gap: 4px; font-size: .85em; color: var(--muted); flex: 1 1 180px; max-width: 280px; }
+.filter label.suche { flex: 2 1 260px; max-width: 420px; }
+.filter select, .filter input { width: 100%; }
+
+/* Hinweiszeile eines Moduls */
+.modul-hinweis { background: var(--info-bg); border: 1px solid var(--info-line); color: var(--info-ink); border-radius: var(--radius); padding: 8px 12px; font-size: .88em; margin: 0 0 18px; }
+
+/* Anmelden / Kein Zugriff: Karte in der Mitte */
+.zentriert { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 24px 16px; }
+.zentriert .karte { width: 100%; max-width: 440px; }
+.anmelde-logo { display: block; width: min(260px, 80%); margin: 0 auto 18px; }
+/* Logo: helle Schrift im Dunkelmodus (bilder/*-dunkel.png) */
+:root:not([data-theme="dark"]) .bild-dunkel, :root[data-theme="dark"] .bild-hell { display: none !important; }
+
+@media print {
+  body { background: #fff; }
+  .karte, .kachel, .tabelle-rahmen { box-shadow: none; }
+}
