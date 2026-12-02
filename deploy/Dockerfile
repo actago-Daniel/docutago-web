@@ -7,9 +7,10 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     TZ=Europe/Berlin \
     INFISICAL_DISABLE_UPDATE_CHECK=true
 
+# tzdata: damit TZ=Europe/Berlin im Container wirkt (date.today() im Qualitago-Code)
 # Infisical-CLI: holt beim Start die Geheimnisse (deploy/mit-infisical.sh)
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends bash curl ca-certificates \
+    && apt-get install -y --no-install-recommends bash curl ca-certificates tzdata \
     && curl -1sLf 'https://artifacts-cli.infisical.com/setup.deb.sh' | bash \
     && apt-get update \
     && apt-get install -y --no-install-recommends infisical \
