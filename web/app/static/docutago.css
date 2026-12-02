@@ -49,6 +49,7 @@ img { max-width: 100%; }
 /* Seite: fließend breit, mit Höchstbreite; schmale Fenster bekommen weniger Rand */
 main { width: 100%; max-width: 1320px; margin: 0 auto; padding: 24px clamp(14px, 3vw, 32px) 64px; }
 main.schmal { max-width: 880px; }
+main.voll { max-width: none; }
 h1 { font-size: clamp(1.4rem, 1.1rem + 1vw, 1.9rem); line-height: 1.2; margin: 0 0 6px; }
 h2 { font-size: 1.1rem; margin: 28px 0 10px; }
 .unterzeile { color: var(--muted); margin: 0 0 20px; }
@@ -113,6 +114,35 @@ table.rechte td { padding: 5px 18px 5px 0; border-bottom: 1px solid var(--line);
 .ampel-orange { color: var(--orange); }
 .ampel-rot { color: var(--rot); }
 .ampel-eskalation { color: var(--eskalation); }
+
+/* Prüfkatalog: passt immer in die Seitenbreite – nichts wird abgeschnitten.
+   Feste Spaltenanteile, Texte brechen um (Silbentrennung, lang="de"). */
+.katalog-rahmen { container-type: inline-size; overflow-x: visible; }
+.tabelle.katalog { table-layout: fixed; }
+.tabelle.katalog th, .tabelle.katalog td { white-space: normal; overflow-wrap: break-word; hyphens: auto; -webkit-hyphens: auto; }
+.tabelle.katalog thead th { hyphens: manual; -webkit-hyphens: manual; }
+.katalog col.k-id { width: 3.2em; }
+.katalog col.k-kennzahl { width: 24%; }
+.katalog col.k-nachweis { width: 25%; }
+.katalog col.k-quelle { width: 6.6em; }
+.katalog col.k-soll { width: 12.5%; }
+.katalog col.k-ampel { width: 10%; }
+.tabelle .unterzeile { display: block; margin-top: 4px; color: var(--muted); }
+.tabelle tr.gruppe th { position: static; background: var(--accent-soft); color: var(--accent-soft-ink); font-size: .92em; padding: 7px 10px; }
+.tabelle tbody tr.gruppe:hover { background: none; }
+
+/* Wenig Platz (Zoom, schmales Fenster): jede Zeile wird zur Karte, Feldname links */
+@container (max-width: 980px) {
+  .tabelle.katalog, .katalog tbody, .katalog tr, .katalog td, .katalog tr.gruppe th { display: block; width: auto; }
+  .katalog thead, .katalog colgroup { display: none; }
+  .katalog tr { border-bottom: 1px solid var(--line); padding: 6px 0; }
+  .katalog tr.gruppe { padding: 0; }
+  .katalog td { border: 0; padding: 4px 12px; display: grid; grid-template-columns: 7.5em minmax(0, 1fr); gap: 10px; text-align: left; }
+  .katalog td::before { content: attr(data-feld); color: var(--muted); font-size: .9em; }
+  .katalog td.zahl { text-align: left; }
+  .katalog td[colspan] { display: block; }
+  .katalog td[colspan]::before { content: none; }
+}
 
 /* Filterzeile: bricht bei schmalen Fenstern um */
 .filter { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end; margin: 14px 0; }

@@ -1,5 +1,7 @@
 {% extends "base.html" %}
 {% block titel %}Qualitago – {% endblock %}
+{#- Qualitago zeigt breite Listen: Inhalt nutzt die ganze Fensterbreite -#}
+{% block main_klasse %}voll{% endblock %}
 {% block inhalt %}
 <p class="modul-hinweis">Qualitago · Leseansicht mit {{ anzahl_kriterien }} Qualitätskriterien · keine Rückschreibung ins CRM.
   Bereiche, die hier noch „folgt“ zeigen, nutzt du wie gewohnt in der Docutago-.exe.</p>
