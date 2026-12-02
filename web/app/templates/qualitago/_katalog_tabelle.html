@@ -1,0 +1,23 @@
+<p class="hinweis">{{ kriterien|length }} von 29 Kriterien</p>
+<div class="q-tabelle-rahmen">
+<table class="q-tabelle">
+  <thead>
+    <tr>
+      <th>ID</th><th>Prozess</th><th>Kennzahl</th><th>Beschreibung</th><th>Nachweis</th><th>Quelle</th>
+      <th>Sollzustand</th><th class="ampel-orange">Orange</th><th class="ampel-rot">Rot</th>
+      <th class="ampel-eskalation">Eskalation</th><th>Hinweise</th>
+    </tr>
+  </thead>
+  <tbody>
+  {% for k in kriterien %}
+    <tr>
+      <td class="zahl">{{ k.id }}</td><td>{{ k.prozess }}</td><td><strong>{{ k.kennzahl }}</strong></td>
+      <td>{{ k.beschreibung }}</td><td>{{ k.nachweis }}</td><td>{{ k.quelle }}</td><td>{{ k.soll }}</td>
+      <td>{{ k.orange }}</td><td>{{ k.rot }}</td><td>{{ k.eskalation }}</td><td>{{ k.hinweise }}</td>
+    </tr>
+  {% else %}
+    <tr><td colspan="11" class="hinweis">Kein Kriterium passt zu den Filtern.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>

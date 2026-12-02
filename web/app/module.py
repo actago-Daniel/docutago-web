@@ -46,7 +46,7 @@ MODULE: tuple[Modul, ...] = (
           recht="docutago", phase="P5"),
     Modul("qualitago", "Qualitago QM-Bereich",
           "Prüfergebnisse der Qualitätssicherung ansehen und abhaken.",
-          recht="qualitago", phase="P4"),
+          recht="qualitago", phase="P4", pfad="/qualitago"),
     Modul("abgleich", "Dokumentenabgleich",
           "Kundenanpassungen in alten Dokumenten finden und übernehmen.",
           recht="dokumentenabgleich", phase="P7"),

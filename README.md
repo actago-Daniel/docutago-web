@@ -388,6 +388,25 @@ auf der Seite **Systemprüfung** (`/system`).
 | Qualitago QM-Bereich | `qualitago` | Phase 4 |
 | Dokumentenabgleich | `dokumentenabgleich` | Phase 7 |
 
+## Qualitago im Web (Phase 4)
+
+Erstes Modul im Web. Die Fachlogik kommt unverändert aus `core/qm` (aus der .exe), hier entsteht
+nur die Oberfläche – Schritt für Schritt, jeder einzeln ausgerollt. Zugang: Recht `qualitago`
+(mindestens „lesen“). Kennungen wie in der README der .exe.
+
+| Schritt | Inhalt | Stand |
+| --- | --- | --- |
+| Q1 | Bereich mit Seitenleiste „Arbeitsbereiche“, **Prüfkatalog** mit Filtern Prozess, Quelle, Suche (QM-01, QM-10) | fertig |
+| Q2 | Tagesstand laden im Hintergrund, Datenstand (QM-02) | offen |
+| Q3 | CRM-Portfolio (QM-06) | offen |
+| Q4 | Kriterienliste und Prüfdetails (QM-07, QM-09) | offen |
+| Q5 | Abhaken – dieselbe Datei im DRACOON-Raum wie die .exe (QM-08) | offen, braucht DRACOON |
+| Q6 | Dashboard, Wochenfokus, Beratervergleich (QM-03 bis QM-05) | offen |
+| Q7 | Excel-Export (QM-11) | offen |
+
+Noch fehlende Bereiche stehen in der Seitenleiste ausgegraut mit „folgt“. Filter laufen über HTMX
+(nur die Tabelle wird neu geladen) und stehen in der Adresse, funktionieren also auch ohne JavaScript.
+
 ## Kern `core/` (Phase 2)
 
 Die Fachlogik der .exe wird nach `core/` **kopiert** – die .exe selbst bleibt unverändert.
@@ -443,6 +462,8 @@ sobald es `web/app/<modul>/` gibt.
 | `core/` | Kern: aus der .exe übernommene Fachlogik ohne Qt/Windows, Ports (`ports.py`), Herkunft (`HERKUNFT.md`) |
 | `core/tests/` | Tests des Kerns, u. a. Import-Wächter |
 | `web/app/main.py` | Routen: Anmeldung (Zoho und Test), Übersicht `/`, Systemprüfung `/system`, Test-Job, Job-Status, /health |
+| `web/app/gemeinsam.py` | Gemeinsame Teile aller Seiten: Vorlagen, Anmeldung, Rechteprüfung (`pruefe_recht`) |
+| `web/app/qualitago.py`, `templates/qualitago/` | Qualitago im Web (Phase 4): Bereich mit Seitenleiste, Prüfkatalog |
 | `web/app/module.py` | Module als Kacheln der Übersicht (wie die Knöpfe der .exe): Titel, nötiges Recht, Phase, `pfad` sobald im Web |
 | `web/app/zoho_oauth.py` | Zoho-OAuth: Weiterleitung, `state`, Code-Tausch, Benutzer prüfen |
 | `web/app/tokenspeicher.py` | Gespeicherte Anmeldungen: Tabelle `oauth_tokens`, `ZohoTokenDb` (TokenStore), Speichern beim Login, Trennen |
@@ -477,4 +498,4 @@ sobald es `web/app/<modul>/` gibt.
 ## Bewusst noch nicht drin
 
 DRACOON-Verbindung im Web (wartet auf die Redirect-URIs, P0-09), CSRF-Token für Formulare, Sitzungen in
-der Datenbank, Job-Tabelle, Überwachung mit Uptime Kuma/ntfy (E14), Fachmodule. Im Kern bisher Ports, `errors.py`, Zoho- und DRACOON-Client und Qualitago (`core/qm`); noch ohne Web-Seite.
+der Datenbank, Job-Tabelle, Überwachung mit Uptime Kuma/ntfy (E14). Fachmodule: Qualitago ab Q1, die übrigen folgen. Im Kern bisher Ports, `errors.py`, Zoho- und DRACOON-Client und Qualitago (`core/qm`); noch ohne Web-Seite.
