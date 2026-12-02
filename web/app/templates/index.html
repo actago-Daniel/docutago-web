@@ -7,7 +7,13 @@
 
 <div class="verbindungen">
   {% if user.quelle == "zoho" %}
-    <span class="verbindung ok">Zoho verbunden</span>
+    {% if zoho_gespeichert %}
+      <span class="verbindung ok" title="Anmeldung gespeichert – Docutago kann im Hintergrund in Zoho lesen">Zoho verbunden</span>
+    {% elif zoho_gespeichert is none %}
+      <span class="verbindung warn" title="Die Datenbank ist gerade nicht erreichbar">Zoho: Status unbekannt</span>
+    {% else %}
+      <span class="verbindung warn" title="Bitte abmelden und erneut mit Zoho anmelden">Zoho: Anmeldung nicht gespeichert</span>
+    {% endif %}
   {% else %}
     <span class="verbindung">Lokale Test-Anmeldung</span>
   {% endif %}

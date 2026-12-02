@@ -14,6 +14,7 @@
 /        POSTGRES_PASSWORD            staging,prod      pflicht   Kennwort der Datenbank (gilt für db und web): openssl rand -hex 32
 /        DOCUTAGO_ZOHO_CLIENT_ID      dev,staging,prod  pflicht   Zoho-Client „Server-based Applications“ (api-console.zoho.eu)
 /        DOCUTAGO_ZOHO_CLIENT_SECRET  dev,staging,prod  pflicht   Secret dazu
+/        DOCUTAGO_TOKEN_SCHLUESSEL    staging,prod      pflicht   Schlüssel für die gespeicherten Anmeldungen (Fernet), je Umgebung eigener Wert; erzeugen: .venv\Scripts\python.exe -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
 /        AP_ACCESS_KEY                staging,prod      pflicht   Schlüssel für das Admin-Panel (Reiter Schnittstelle im Projekt Docutago), je Umgebung ein eigener
 /        DOCUTAGO_ZOHO_REDIRECT_URI   dev,staging,prod  pflicht   dev http://127.0.0.1:8000/auth/zoho/callback · staging https://docutago-test.actago.info/auth/zoho/callback · prod https://docutago.actago.info/auth/zoho/callback
 /server  APP_DOMAIN                   prod              optional  Adresse Live (Standard docutago.actago.info)

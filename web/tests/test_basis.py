@@ -50,11 +50,13 @@ def test_server_startet_nicht_mit_entwicklungswerten():
     cfg = Settings(env="production")
     with pytest.raises(RuntimeError) as fehler:
         pruefen(cfg)
-    for name in ("DOCUTAGO_SESSION_SECRET", "POSTGRES_PASSWORD", "DOCUTAGO_ZOHO_CLIENT_ID", "AP_ACCESS_KEY"):
+    for name in ("DOCUTAGO_SESSION_SECRET", "POSTGRES_PASSWORD", "DOCUTAGO_ZOHO_CLIENT_ID", "AP_ACCESS_KEY",
+                 "DOCUTAGO_TOKEN_SCHLUESSEL"):
         assert name in str(fehler.value)
 
     ok = Settings(env="production", session_secret="x" * 64, db_passwort=SecretStr("p" * 32),
                   zoho_client_id="1000.X", zoho_client_secret=SecretStr("s"),
                   zoho_redirect_uri="https://docutago.actago.info/auth/zoho/callback",
-                  admin_panel_api_key=SecretStr("ap"))
+                  admin_panel_api_key=SecretStr("ap"),
+                  token_schluessel=SecretStr("q2Wn3W4o7mJwG7yXxYyB0p6s1tV9eK8cH5dL2fA3gZ0="))
     pruefen(ok)  # wirft nicht

@@ -6,7 +6,8 @@ Die .exe (Repo `actago/docutago`) wird hier nicht verändert und läuft weiter w
 Stand: Gerüst aus Phase 1 (P1-07) plus Zoho-Login (P1-07b), Betrieb mit Test- und
 Live-Umgebung auf eigenem Server, Arbeitsablauf wie bei der Büro App, alle Einstellungen
 und Geheimnisse in **Infisical** (E13) – es gibt keine `.env`-Dateien. Fachmodule kommen ab Phase 4;
-seit Phase 2 gibt es den Kern `core/` für die aus der .exe übernommene Fachlogik.
+seit Phase 2 gibt es den Kern `core/` für die aus der .exe übernommene Fachlogik, seit Phase 3
+die verschlüsselt gespeicherte Zoho-Anmeldung (Datenbank-Tabelle `oauth_tokens`).
 Plan: siehe Claude Doc „Docutago als Web-App – Umstellungsplan“.
 
 ## Überblick: Lokal, Test, Live
@@ -298,8 +299,42 @@ Geprüft wird: `state` (einmalig, höchstens 10 Minuten alt), Rechenzentrum EU
 (`accounts-server`), E-Mail aus Profil = E-Mail des CRM-Benutzers, CRM-Benutzer aktiv,
 Adresse endet auf `@actago.de`.
 
-Scopes im Gerüst: `AaaServer.profile.Read,ZohoCRM.users.READ` (über
-`DOCUTAGO_ZOHO_SCOPES` änderbar). Die vollständige Scope-Liste kommt in Phase 3.
+Berechtigungen (Scopes, `ZOHO_SCOPES` in `web/app/settings.py`, über `DOCUTAGO_ZOHO_SCOPES`
+änderbar): Profil, CRM-Benutzer, CRM-Module, COQL, CRM-Einstellungen und Zoho Projects
+(Portale, Projekte, Aufgabenlisten, Aufgaben) – alles nur lesend, so viel wie Qualitago braucht.
+
+### Gespeicherte Anmeldung (Phase 3)
+
+Seit Phase 3 fragt der Login mit `access_type=offline`: Zoho gibt einen **Refresh-Token**
+heraus, den die Web-App **verschlüsselt** in der Tabelle `oauth_tokens` speichert (eine Zeile
+je Person und Dienst). Damit kann sie später im Hintergrund (Worker) in Zoho lesen – so wie die
+.exe mit der Anmeldung im Windows-Keyring.
+
+- Schlüssel: `DOCUTAGO_TOKEN_SCHLUESSEL` in Infisical (staging und prod je ein eigener, Pflicht).
+  Ohne ihn starten Test und Live nicht. Lokal gilt ein fester Entwicklungsschlüssel.
+- Schlüssel erzeugen (PowerShell im Projektordner):
+  `.\.venv\Scripts\python.exe -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"`
+- Schlüsselwechsel: neuen Schlüssel vorne, alten mit Komma dahinter eintragen
+  (`neu,alt`); sobald sich alle einmal neu angemeldet haben, den alten entfernen.
+- Zoho gibt den Refresh-Token nur bei Zustimmung heraus. Fehlt er (oder haben sich die
+  Berechtigungen geändert), leitet die Web-App einmal mit `prompt=consent` zu Zoho zurück.
+- Ein ersetzter Refresh-Token wird an Zoho zurückgegeben (Zoho erlaubt nur wenige je Person).
+- Auf **Systemprüfung** kann jede Person ihre gespeicherte Anmeldung löschen
+  („Zoho-Verbindung trennen“); sie wird dabei auch bei Zoho widerrufen.
+- Für den Kern ist das der Port `TokenStore`: `tokenspeicher.ZohoTokenDb(email, settings)`;
+  erneuert das Access-Token 5 Minuten vor Ablauf, mehrere Prozesse nie gleichzeitig
+  (Zeilensperre in PostgreSQL). Lehnt Zoho den Refresh-Token ab, wird er gelöscht.
+
+### Datenbank-Migrationen
+
+SQL-Dateien in `web/app/migrationen` (`0001_name.sql`, `0002_…`), angewendet in Zahlenreihenfolge
+beim Start der Web-App, jede genau einmal (Tabelle `schema_migrationen`). Eine ausgerollte
+Migration wird nie geändert – Änderungen kommen als neue Datei. Lokal startet die App auch ohne
+Datenbank (Warnung), Test und Live nicht.
+
+Datenbank-Tests (`web/tests/test_tokenspeicher.py`) laufen gegen eine echte PostgreSQL in einem
+eigenen, danach gelöschten Schema: `DOCUTAGO_TEST_DATENBANK_URL`, sonst die lokale Entwicklungs-
+Datenbank (`docker compose -f deploy/compose.dev.yaml up db`). Ohne Datenbank werden sie übersprungen.
 
 ## Rechte aus dem Admin-Panel (P0-02a)
 
@@ -410,6 +445,9 @@ sobald es `web/app/<modul>/` gibt.
 | `web/app/main.py` | Routen: Anmeldung (Zoho und Test), Übersicht `/`, Systemprüfung `/system`, Test-Job, Job-Status, /health |
 | `web/app/module.py` | Module als Kacheln der Übersicht (wie die Knöpfe der .exe): Titel, nötiges Recht, Phase, `pfad` sobald im Web |
 | `web/app/zoho_oauth.py` | Zoho-OAuth: Weiterleitung, `state`, Code-Tausch, Benutzer prüfen |
+| `web/app/tokenspeicher.py` | Gespeicherte Anmeldungen: Tabelle `oauth_tokens`, `ZohoTokenDb` (TokenStore), Speichern beim Login, Trennen |
+| `web/app/verschluesselung.py` | Verschlüsselung der gespeicherten Tokens (Fernet, Schlüssel aus Infisical, an Person und Dienst gebunden) |
+| `web/app/datenbank.py`, `web/app/migrationen/` | Verbindung und SQL-Migrationen (beim Start) |
 | `web/app/rechte.py` | Rechte aus dem Admin-Panel: Views, Abfrage, Zwischenspeicher, Stufen |
 | `web/app/settings.py` | Einstellungen aus Umgebungsvariablen (`DOCUTAGO_…`, `POSTGRES_PASSWORD`), befüllt aus Infisical |
 | `web/app/jobs.py` | Hintergrundjobs (laufen im Worker) |
@@ -438,6 +476,5 @@ sobald es `web/app/<modul>/` gibt.
 
 ## Bewusst noch nicht drin
 
-Token-Speicher mit Verschlüsselung und Refresh-Token (Plan 4.3), DRACOON-Verbindung, CSRF-Token für Formulare, Sitzungen in
-der Datenbank, Job-Tabelle und Datenbank-Migrationen, Überwachung mit Uptime Kuma/ntfy (E14),
-Fachmodule. Im Kern bisher Ports, `errors.py`, Zoho- und DRACOON-Client und Qualitago (`core/qm`); noch ohne Web-Seite.
+DRACOON-Verbindung im Web (wartet auf die Redirect-URIs, P0-09), CSRF-Token für Formulare, Sitzungen in
+der Datenbank, Job-Tabelle, Überwachung mit Uptime Kuma/ntfy (E14), Fachmodule. Im Kern bisher Ports, `errors.py`, Zoho- und DRACOON-Client und Qualitago (`core/qm`); noch ohne Web-Seite.
