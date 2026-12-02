@@ -335,6 +335,24 @@ python -m ruff check .
 oder `.\ablauf pruefen` bzw. in PyCharm die Konfiguration **Tests**. Zoho wird dabei nur
 nachgestellt. `.\ablauf test` lädt nur hoch, wenn beides grün ist.
 
+## Übersicht und Module
+
+Die Startseite zeigt die Module wie die Knöpfe im Hauptfenster der .exe – als Kacheln, und nur
+die, für die man im Admin-Panel das Recht hat (`web/app/module.py`). Module, die noch nicht im
+Web sind, stehen ausgegraut mit „Noch in der Docutago-.exe“. Ist ein Modul umgezogen, bekommt es
+in `module.py` seinen `pfad`, und die Kachel wird zum Link. Rechte, Test-Job und `/health` stehen
+auf der Seite **Systemprüfung** (`/system`).
+
+| Modul | Recht im Admin-Panel | kommt in |
+| --- | --- | --- |
+| Basisinfo u. DL-Verzeichnis erstellen | `docutago` | Phase 6 |
+| Basisinfo Einrichtungen importieren | `docutago` | Phase 6 |
+| Tätigkeitsbericht erstellen | `docutago` | Phase 6 |
+| Ordnerstruktur erstellen | `ordnerstruktur` | Phase 8 |
+| Dokumentenerstellung | `docutago` | Phase 5 |
+| Qualitago QM-Bereich | `qualitago` | Phase 4 |
+| Dokumentenabgleich | `dokumentenabgleich` | Phase 7 |
+
 ## Kern `core/` (Phase 2)
 
 Die Fachlogik der .exe wird nach `core/` **kopiert** – die .exe selbst bleibt unverändert.
@@ -374,14 +392,15 @@ sobald es `web/app/<modul>/` gibt.
 | --- | --- |
 | `core/` | Kern: aus der .exe übernommene Fachlogik ohne Qt/Windows, Ports (`ports.py`), Herkunft (`HERKUNFT.md`) |
 | `core/tests/` | Tests des Kerns, u. a. Import-Wächter |
-| `web/app/main.py` | Routen: Anmeldung (Zoho und Test), Startseite, Test-Job, Job-Status, /health |
+| `web/app/main.py` | Routen: Anmeldung (Zoho und Test), Übersicht `/`, Systemprüfung `/system`, Test-Job, Job-Status, /health |
+| `web/app/module.py` | Module als Kacheln der Übersicht (wie die Knöpfe der .exe): Titel, nötiges Recht, Phase, `pfad` sobald im Web |
 | `web/app/zoho_oauth.py` | Zoho-OAuth: Weiterleitung, `state`, Code-Tausch, Benutzer prüfen |
 | `web/app/rechte.py` | Rechte aus dem Admin-Panel: Views, Abfrage, Zwischenspeicher, Stufen |
 | `web/app/settings.py` | Einstellungen aus Umgebungsvariablen (`DOCUTAGO_…`, `POSTGRES_PASSWORD`), befüllt aus Infisical |
 | `web/app/jobs.py` | Hintergrundjobs (laufen im Worker) |
-| `web/app/templates/` | Seiten (Jinja2), HTMX; Balken „TESTUMGEBUNG“ in `base.html` |
+| `web/app/templates/` | Seiten (Jinja2), HTMX; Balken „TESTUMGEBUNG“ in `base.html`, Übersicht `index.html`, Systemprüfung `system.html` |
 | `web/app/static/htmx.min.js` | HTMX 1.9.12, lokal statt aus dem Internet geladen |
-| `web/tests/` | Tests (Zoho-Login, Rechte, Basis) |
+| `web/tests/` | Tests (Zoho-Login, Rechte, Übersicht, Basis) |
 | `deploy/Dockerfile` | ein Image für web und worker (lokal und Server), mit Infisical-CLI |
 | `deploy/Dockerfile.db` | PostgreSQL mit Kennwort aus Infisical (nur Server) |
 | `deploy/mit-infisical.sh` | Start im Container: Anmeldung als Machine Identity, dann `infisical run` |

@@ -122,7 +122,8 @@ def test_login_erfolgreich(client, zoho_settings):
 
     start = client.get("/")
     assert "Hallo Max Muster" in start.text
-    assert "45000001" in start.text
+    assert "Zoho verbunden" in start.text
+    assert "45000001" in client.get("/system").text  # CRM-Benutzer steht auf der Systemseite
 
 
 def test_state_gilt_nur_einmal(client, zoho_settings):
