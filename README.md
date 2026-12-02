@@ -377,6 +377,8 @@ Bisher im Kern:
 | `core/zoho/client.py` | Zoho-Client der .exe (`ZohoCRM`), wörtlich übernommen – CRM, Projects, Anhänge, COQL |
 | `core/zoho/auth.py` | Token-Erneuerung bei Zoho, **ohne** eingebauten Client: ID und Secret kommen aus Infisical |
 | `core/zoho/sitzung.py` | `ZohoSitzung` ersetzt das Hauptfenster der .exe gegenüber dem Ladecode und holt Tokens über den `TokenStore`; `ZohoTokenSpeicher` erneuert das Access-Token aus dem Refresh-Token |
+| `core/dracoon/client.py` | DRACOON-Client der .exe (`DracoonClient`), wörtlich übernommen – Knoten, Räume, Gruppen, Suchen, Hoch- und Herunterladen |
+| `core/dracoon/sitzung.py` | `DracoonSitzungsClient`: derselbe Client, holt das Token je Anfrage über den `TokenStore` |
 
 Kopierter Code bleibt wörtlich, auch wenn ruff daran etwas auszusetzen hätte – die Ausnahmen
 stehen je Datei in `pyproject.toml` (`per-file-ignores`).
@@ -437,4 +439,4 @@ sobald es `web/app/<modul>/` gibt.
 
 Token-Speicher mit Verschlüsselung und Refresh-Token (Plan 4.3), DRACOON-Verbindung, CSRF-Token für Formulare, Sitzungen in
 der Datenbank, Job-Tabelle und Datenbank-Migrationen, Überwachung mit Uptime Kuma/ntfy (E14),
-Fachmodule. Im Kern bisher Ports, `errors.py` und der Zoho-Client; DRACOON-Client und Qualitago-Ladecode folgen.
+Fachmodule. Im Kern bisher Ports, `errors.py`, Zoho- und DRACOON-Client; der Qualitago-Ladecode folgt.

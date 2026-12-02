@@ -9,5 +9,8 @@ psycopg[binary]==3.3.9
 redis==5.2.1
 rq==2.0.0
 requests~=2.32.5
+# Kern (aus der .exe übernommen): Excel und Datumsrechnung
+openpyxl==3.1.5
+python-dateutil==2.9.0.post0
 # Zeitzonen-Daten für zoneinfo (Europe/Berlin), nötig unter Windows und im schlanken Image
 tzdata>=2024.2
