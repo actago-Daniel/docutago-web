@@ -1,0 +1,152 @@
+/* =========================================================================
+   Navigationsleiste links – Aufbau wie in der Büro App (static/navleiste.css dort)
+   Logo · Übersicht · Module (mit Unterseiten des aktiven Moduls) · System ·
+   unten Person, Hell/Dunkel, Abmelden, Einklappen.
+   Aufgeklappt: Symbol + Name, zugeklappt: nur Symbole (Name als Hinweis).
+   Wahl in localStorage „docutago-nav“ (auf/zu), vor dem ersten Zeichnen als
+   <html data-nav="…"> gesetzt.
+   Schmale Fenster und starker Zoom (bis 900 px): Kopfzeile mit Logo und
+   Menüknopf, die Leiste kommt als Blatt von links.
+   Verhalten: static/navleiste.js
+   ========================================================================= */
+
+:root { --nl-breit: 248px; --nl-schmal: 68px; --nl-b: var(--nl-breit); }
+:root[data-nav="zu"] { --nl-b: var(--nl-schmal); }
+
+body:has(.navleiste) { padding-left: var(--nl-b); transition: padding-left .18s ease; }
+
+.navleiste {
+  position: fixed; top: 0; left: 0; bottom: 0; z-index: 40;
+  width: var(--nl-b); display: flex; flex-direction: column;
+  background: var(--card); border-right: 1px solid var(--line);
+  transition: width .18s ease, transform .22s ease;
+  font-size: 14px; line-height: 1.4; color: var(--ink);
+}
+.navleiste svg, .nl-mobilkopf svg { flex: none; }
+
+/* Kopf: Logo (voll) bzw. Symbol (zugeklappt) */
+.nl-kopf { display: flex; align-items: center; padding: 16px 14px 10px 18px; min-height: 66px; }
+.nl-logo { display: flex; align-items: center; min-width: 0; text-decoration: none; }
+.nl-logo-voll { height: 34px; width: auto; max-width: 190px; object-fit: contain; }
+.nl-logo-symbol { display: none; width: 30px; height: 38px; object-fit: contain; }
+
+/* Einträge */
+.nl-liste {
+  flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 4px 10px 10px;
+  display: flex; flex-direction: column; gap: 2px; scrollbar-width: thin;
+}
+.nl-gruppenkopf {
+  margin: 14px 12px 4px; font-size: 10.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted);
+  white-space: nowrap; overflow: hidden;
+}
+.nl-eintrag {
+  position: relative; display: flex; align-items: center; gap: 12px; min-height: 36px; padding: 0 12px; flex: none;
+  border-radius: 10px; text-decoration: none; color: var(--ink-2); white-space: nowrap;
+  transition: background .12s, color .12s;
+}
+.nl-eintrag svg { color: var(--muted); transition: color .12s; }
+a.nl-eintrag:hover { background: var(--bg-3); color: var(--ink); }
+a.nl-eintrag:hover svg { color: var(--ink); }
+.nl-eintrag.aktiv, .nl-eintrag.offen { color: var(--accent-soft-ink); font-weight: 700; }
+.nl-eintrag.aktiv { background: var(--accent-soft); }
+.nl-eintrag.aktiv svg, .nl-eintrag.offen svg { color: var(--accent); }
+.nl-eintrag.aktiv::before {
+  content: ""; position: absolute; left: -10px; top: 8px; bottom: 8px; width: 3px; border-radius: 0 3px 3px 0; background: var(--accent);
+}
+.nl-eintrag.aus { color: var(--muted); opacity: .75; cursor: default; }
+.nl-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.nl-chip {
+  font-size: 9.5px; font-weight: 700; line-height: 1; padding: 3px 6px; border-radius: 999px; letter-spacing: .03em;
+  background: var(--bg-3); color: var(--muted); border: 1px solid var(--line);
+}
+.nl-eintrag:focus-visible, .nl-knopf:focus-visible, .nl-einklappen:focus-visible, .nl-person:focus-visible {
+  outline: 2px solid var(--accent); outline-offset: -2px;
+}
+
+/* Unterseiten des aktiven Moduls */
+.nl-unter { display: flex; flex-direction: column; gap: 1px; margin: 2px 0 6px 22px; padding-left: 10px; border-left: 1px solid var(--line); }
+.nl-unter .nl-eintrag { min-height: 32px; font-size: 13.5px; padding: 0 10px; }
+.nl-unter .nl-eintrag.aktiv::before { left: -11px; }
+
+/* Fuß */
+.nl-fuss { padding: 10px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 8px; flex: none; }
+.nl-person { display: flex; align-items: center; gap: 10px; padding: 4px; min-width: 0; border-radius: 9px; text-decoration: none; color: inherit; }
+a.nl-person:hover { background: var(--bg-3); }
+.nl-avatar {
+  width: 34px; height: 34px; border-radius: 50%; flex: none; display: inline-flex; align-items: center; justify-content: center;
+  font-size: 12.5px; font-weight: 700; background: var(--accent-soft); color: var(--accent-soft-ink);
+}
+.nl-person-text { min-width: 0; display: flex; flex-direction: column; }
+.nl-person-name { font-weight: 700; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nl-person-rolle { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nl-knoepfe { display: flex; gap: 6px; }
+.nl-knoepfe form { display: contents; }
+.nl-knopf {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 36px; min-width: 36px;
+  padding: 0 10px; border: 1px solid var(--line-2); border-radius: 9px; background: transparent;
+  color: var(--ink-2); cursor: pointer; font: inherit; font-size: 13.5px; text-decoration: none; white-space: nowrap;
+}
+.nl-knopf:hover { border-color: var(--accent); color: var(--accent); }
+.nl-knopf.nl-theme { color: var(--accent); padding: 0; width: 36px; }
+.nl-knopf.nl-theme span { display: none; }
+.nl-knopf.nl-abmelden { flex: 1; }
+.nl-einklappen {
+  display: flex; align-items: center; gap: 10px; height: 34px; padding: 0 12px; border: 0; border-radius: 9px;
+  background: transparent; color: var(--muted); cursor: pointer; font: inherit; font-size: 13px; width: 100%;
+}
+.nl-einklappen:hover { background: var(--bg-3); color: var(--ink); }
+.nl-einklappen svg { transition: transform .18s ease; }
+
+/* ---------------------------------------------------------- zugeklappt (nur breite Fenster) */
+@media (min-width: 901px) {
+  :root[data-nav="zu"] .nl-kopf { padding: 16px 0 10px; justify-content: center; }
+  :root[data-nav="zu"] .nl-logo-voll { display: none; }
+  :root[data-nav="zu"] .nl-logo-symbol { display: block; }
+  :root[data-nav="zu"] .nl-name, :root[data-nav="zu"] .nl-person-text, :root[data-nav="zu"] .nl-einklappen span,
+  :root[data-nav="zu"] .nl-chip, :root[data-nav="zu"] .nl-unter { display: none; }
+  :root[data-nav="zu"] .nl-gruppenkopf { height: 1px; margin: 8px 6px; background: var(--line); font-size: 0; }
+  :root[data-nav="zu"] .nl-eintrag { justify-content: center; padding: 0; }
+  :root[data-nav="zu"] .nl-person { justify-content: center; padding: 0; }
+  :root[data-nav="zu"] .nl-knoepfe { flex-direction: column; align-items: center; }
+  :root[data-nav="zu"] .nl-knopf.nl-abmelden { flex: none; width: 36px; padding: 0; }
+  :root[data-nav="zu"] .nl-knopf.nl-abmelden span { display: none; }
+  :root[data-nav="zu"] .nl-einklappen { justify-content: center; padding: 0; }
+  :root[data-nav="zu"] .nl-einklappen svg { transform: rotate(180deg); }
+}
+
+/* ---------------------------------------------------------- schmal / starker Zoom */
+.nl-mobilkopf, .nl-schleier { display: none; }
+@media (max-width: 900px) {
+  body:has(.navleiste) { padding-left: 0; padding-top: 56px; }
+  .nl-mobilkopf {
+    display: flex; align-items: center; gap: 10px; position: fixed; top: 0; left: 0; right: 0; height: 56px;
+    padding: 0 10px 0 14px; z-index: 35; background: var(--card); border-bottom: 1px solid var(--line);
+  }
+  .nl-mobilkopf .nl-logo-voll { height: 28px; }
+  .nl-menue {
+    margin-left: auto; width: 42px; height: 42px; border: 0; border-radius: 10px; background: transparent; color: var(--ink-2);
+    display: inline-flex; align-items: center; justify-content: center; cursor: pointer; padding: 0;
+  }
+  .nl-menue:hover { background: var(--bg-3); color: var(--ink); }
+  .navleiste {
+    width: min(300px, 86vw); transform: translateX(-105%); visibility: hidden; z-index: 70;
+    transition: transform .22s ease, visibility 0s linear .22s; box-shadow: none;
+  }
+  :root.nl-offen .navleiste { transform: none; visibility: visible; box-shadow: 18px 0 50px rgba(0, 0, 0, .28); transition: transform .22s ease; }
+  :root.nl-offen .nl-schleier { display: block; position: fixed; inset: 0; z-index: 65; background: rgba(20, 15, 10, .4); }
+  .nl-einklappen { display: none; }
+}
+
+/* Testumgebung: roter Balken oben fest, Leiste und Kopf rutschen darunter */
+:root[data-test] .testbalken { position: fixed; top: 0; left: 0; right: 0; height: 28px; line-height: 16px; z-index: 80; }
+:root[data-test] body { padding-top: 28px; }
+:root[data-test] .navleiste { top: 28px; }
+@media (max-width: 900px) {
+  :root[data-test] body:has(.navleiste) { padding-top: 84px; }
+  :root[data-test] .nl-mobilkopf { top: 28px; }
+}
+
+@media print {
+  .navleiste, .nl-mobilkopf, .nl-schleier { display: none !important; }
+  body:has(.navleiste) { padding: 0 !important; }
+}

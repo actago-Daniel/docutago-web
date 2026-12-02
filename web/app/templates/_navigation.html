@@ -1,0 +1,67 @@
+{#- Navigationsleiste links (Aufbau wie in der Büro App). Daten: gemeinsam.nav_daten() als `nav`.
+    Module ohne Recht fehlen; Module, die noch nicht im Web sind, stehen ausgegraut („exe“).
+    Styles: static/navleiste.css, Verhalten: static/navleiste.js -#}
+{%- from "_symbole.html" import symbol -%}
+{%- set _teile = (user.name or user.email).replace('.', ' ').split() -%}
+{%- set _initialen = ((_teile[0][0] if _teile else '?') ~ (_teile[-1][0] if _teile|length > 1 else '')) | upper -%}
+<div class="nl-mobilkopf">
+  <a class="nl-logo" href="/"><img class="nl-logo-voll bild-hell" src="/static/bilder/docutago-logo.png" alt="Docutago"><img class="nl-logo-voll bild-dunkel" src="/static/bilder/docutago-logo-dunkel.png" alt="Docutago"></a>
+  <button type="button" class="nl-menue" aria-label="Menü öffnen">{{ symbol('menue', 24) }}</button>
+</div>
+<aside class="navleiste" aria-label="Hauptnavigation">
+  <div class="nl-kopf">
+    <a class="nl-logo" href="/" title="Docutago – Übersicht">
+      <img class="nl-logo-voll bild-hell" src="/static/bilder/docutago-logo.png" alt="Docutago"><img class="nl-logo-voll bild-dunkel" src="/static/bilder/docutago-logo-dunkel.png" alt="Docutago">
+      <img class="nl-logo-symbol bild-hell" src="/static/bilder/docutago-symbol.png" alt="Docutago"><img class="nl-logo-symbol bild-dunkel" src="/static/bilder/docutago-symbol-dunkel.png" alt="">
+    </a>
+  </div>
+  <nav class="nl-liste">
+    <a class="nl-eintrag{% if nav.aktiv == 'start' %} aktiv{% endif %}" href="/" title="Übersicht"
+       {%- if nav.aktiv == 'start' %} aria-current="page"{% endif %}>{{ symbol('start') }}<span class="nl-name">Übersicht</span></a>
+
+    {%- if nav.module %}
+    <div class="nl-gruppenkopf">Module</div>
+    {%- for m in nav.module %}
+      {%- if m.pfad %}
+      <a class="nl-eintrag{% if m.aktiv %} aktiv{% elif m.offen %} offen{% endif %}" href="{{ m.pfad }}" title="{{ m.titel }}"
+         {%- if m.aktiv %} aria-current="page"{% endif %}>{{ symbol(m.key) }}<span class="nl-name">{{ m.titel }}</span></a>
+      {%- if m.unterseiten %}
+      <div class="nl-unter">
+        {%- for u in m.unterseiten %}
+          {%- if u.pfad %}
+          <a class="nl-eintrag{% if u.aktiv %} aktiv{% endif %}" href="{{ u.pfad }}" title="{{ u.titel }}"
+             {%- if u.aktiv %} aria-current="page"{% endif %}>{{ symbol(u.key, 16) }}<span class="nl-name">{{ u.titel }}</span></a>
+          {%- else %}
+          <span class="nl-eintrag aus" title="{{ u.titel }} – folgt ({{ u.schritt }})">{{ symbol(u.key, 16) }}<span class="nl-name">{{ u.titel }}</span><span class="nl-chip">folgt</span></span>
+          {%- endif %}
+        {%- endfor %}
+      </div>
+      {%- endif %}
+      {%- else %}
+      <span class="nl-eintrag aus" title="{{ m.titel }} – noch in der Docutago-.exe">{{ symbol(m.key) }}<span class="nl-name">{{ m.titel }}</span><span class="nl-chip">exe</span></span>
+      {%- endif %}
+    {%- endfor %}
+    {%- endif %}
+
+    <div class="nl-gruppenkopf">System</div>
+    <a class="nl-eintrag{% if nav.aktiv == 'system' %} aktiv{% endif %}" href="/system" title="Systemprüfung und deine Rechte"
+       {%- if nav.aktiv == 'system' %} aria-current="page"{% endif %}>{{ symbol('system') }}<span class="nl-name">Systemprüfung</span></a>
+  </nav>
+  <div class="nl-fuss">
+    <a class="nl-person" href="/system" title="Angemeldet als {{ user.name }} ({{ user.email }})">
+      <span class="nl-avatar">{{ _initialen }}</span>
+      <span class="nl-person-text">
+        <span class="nl-person-name">{{ user.name }}</span>
+        <span class="nl-person-rolle">{{ user.email }}</span>
+      </span>
+    </a>
+    <div class="nl-knoepfe">
+      <button type="button" class="nl-knopf nl-theme" aria-label="Design umschalten"></button>
+      <form method="post" action="/logout">
+        <button type="submit" class="nl-knopf nl-abmelden" title="Abmelden">{{ symbol('abmelden', 17) }}<span>Abmelden</span></button>
+      </form>
+    </div>
+    <button type="button" class="nl-einklappen" aria-label="Leiste ein- oder ausklappen">{{ symbol('einklappen', 18) }}<span>Einklappen</span></button>
+  </div>
+</aside>
+<div class="nl-schleier"></div>

@@ -1,12 +1,13 @@
 {% extends "base.html" %}
-{% block kopf %}
-{% if user %}
-<form method="post" action="/logout"><span class="hinweis">{{ user.email }}</span> <button type="submit">Abmelden</button></form>
-{% endif %}
-{% endblock %}
-{% block inhalt %}
-<h1>{{ titel }}</h1>
-<p class="fehler">{{ text }}</p>
-<p class="hinweis">Rechte für Docutago werden im Admin-Panel vergeben (https://intern-admin-panel.actago.de).</p>
-<p><a href="/">Erneut versuchen</a></p>
+{% block titel %}{{ titel }} – {% endblock %}
+{% block rahmen %}
+<div class="zentriert">
+  <div class="karte">
+    <img class="anmelde-logo bild-hell" src="/static/bilder/docutago-logo.png" alt="Docutago"><img class="anmelde-logo bild-dunkel" src="/static/bilder/docutago-logo-dunkel.png" alt="Docutago">
+    <h1>{{ titel }}</h1>
+    <p class="fehler">{{ text }}</p>
+    <p class="hinweis">Rechte für Docutago werden im Admin-Panel vergeben (https://intern-admin-panel.actago.de).</p>
+    <p><a href="/">Zur Übersicht</a>{% if user %} · <form method="post" action="/logout" style="display:inline"><button type="submit">Abmelden</button></form>{% endif %}</p>
+  </div>
+</div>
 {% endblock %}

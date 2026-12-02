@@ -13,12 +13,23 @@ def test_testbalken_nur_in_der_testumgebung(monkeypatch):
     monkeypatch.setattr(settings, "env", "staging")
     seite = client.get("/login").text
     assert "TESTUMGEBUNG" in seite
-    assert "<title>[TEST] Docutago</title>" in seite
+    assert "<title>[TEST] Anmelden – Docutago</title>" in seite
+    assert "data-test" in seite  # Balken fest oben, Leiste rutscht darunter
 
     monkeypatch.setattr(settings, "env", "production")
     seite = client.get("/login").text
     assert "TESTUMGEBUNG" not in seite
-    assert "<title>Docutago</title>" in seite
+    assert "<title>Anmelden – Docutago</title>" in seite
+    assert "data-test" not in seite
+
+
+def test_logo_und_tab_symbol(monkeypatch):
+    seite = TestClient(app).get("/login").text
+    assert 'src="/static/bilder/docutago-logo.png"' in seite
+    assert 'href="/static/bilder/favicon.ico"' in seite
+    for datei in ("bilder/docutago-logo.png", "bilder/docutago-symbol.png", "bilder/favicon.ico",
+                  "bilder/favicon-32.png", "bilder/apple-touch-icon.png", "docutago.css", "navleiste.css", "navleiste.js"):
+        assert TestClient(app).get(f"/static/{datei}").status_code == 200, datei
 
 
 def test_health_meldet_503_ohne_dienste(monkeypatch):

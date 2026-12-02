@@ -378,6 +378,16 @@ Web sind, stehen ausgegraut mit „Noch in der Docutago-.exe“. Ist ein Modul u
 in `module.py` seinen `pfad`, und die Kachel wird zum Link. Rechte, Test-Job und `/health` stehen
 auf der Seite **Systemprüfung** (`/system`).
 
+**Aufbau der Seiten (wie in der Büro App):** Links steht eine Seitenleiste mit Übersicht, allen
+Modulen (nur die mit Recht) und Systemprüfung; beim aktiven Modul klappen seine Bereiche auf.
+Noch nicht umgezogene Module stehen ausgegraut mit „exe“, Bereiche, die noch kommen, mit „folgt“.
+Unten: Name, Hell/Dunkel, Abmelden und Einklappen (die Leiste schrumpft auf die Symbole; die Wahl
+merkt sich der Browser). Die Seiten passen sich an Fenstergröße und Zoom an: Bei schmalem Fenster
+oder starkem Zoom (unter 900 Pixel Breite) wird die Leiste zum Menü oben rechts (☰), die Kacheln
+rücken in weniger Spalten, breite Tabellen lassen sich seitlich schieben. Das Docutago-Logo hat
+eine Fassung mit heller Schrift für den Dunkelmodus; das Tab-Symbol ist das Dokument-Symbol aus
+dem Logo (`static/bilder/`).
+
 | Modul | Recht im Admin-Panel | kommt in |
 | --- | --- | --- |
 | Basisinfo u. DL-Verzeichnis erstellen | `docutago` | Phase 6 |
@@ -396,7 +406,7 @@ nur die Oberfläche – Schritt für Schritt, jeder einzeln ausgerollt. Zugang: 
 
 | Schritt | Inhalt | Stand |
 | --- | --- | --- |
-| Q1 | Bereich mit Seitenleiste „Arbeitsbereiche“, **Prüfkatalog** mit Filtern Prozess, Quelle, Suche (QM-01, QM-10) | fertig |
+| Q1 | Bereiche in der Seitenleiste unter Qualitago, **Prüfkatalog** mit Filtern Prozess, Quelle, Suche (QM-01, QM-10) | fertig |
 | Q2 | Tagesstand laden im Hintergrund, Datenstand (QM-02) | offen |
 | Q3 | CRM-Portfolio (QM-06) | offen |
 | Q4 | Kriterienliste und Prüfdetails (QM-07, QM-09) | offen |
@@ -462,8 +472,8 @@ sobald es `web/app/<modul>/` gibt.
 | `core/` | Kern: aus der .exe übernommene Fachlogik ohne Qt/Windows, Ports (`ports.py`), Herkunft (`HERKUNFT.md`) |
 | `core/tests/` | Tests des Kerns, u. a. Import-Wächter |
 | `web/app/main.py` | Routen: Anmeldung (Zoho und Test), Übersicht `/`, Systemprüfung `/system`, Test-Job, Job-Status, /health |
-| `web/app/gemeinsam.py` | Gemeinsame Teile aller Seiten: Vorlagen, Anmeldung, Rechteprüfung (`pruefe_recht`) |
-| `web/app/qualitago.py`, `templates/qualitago/` | Qualitago im Web (Phase 4): Bereich mit Seitenleiste, Prüfkatalog |
+| `web/app/gemeinsam.py` | Gemeinsame Teile aller Seiten: Vorlagen, Anmeldung, Rechteprüfung (`pruefe_recht`), Daten der Seitenleiste (`nav_daten`), `seite()` |
+| `web/app/qualitago.py`, `templates/qualitago/` | Qualitago im Web (Phase 4): Bereiche, Prüfkatalog |
 | `web/app/module.py` | Module als Kacheln der Übersicht (wie die Knöpfe der .exe): Titel, nötiges Recht, Phase, `pfad` sobald im Web |
 | `web/app/zoho_oauth.py` | Zoho-OAuth: Weiterleitung, `state`, Code-Tausch, Benutzer prüfen |
 | `web/app/tokenspeicher.py` | Gespeicherte Anmeldungen: Tabelle `oauth_tokens`, `ZohoTokenDb` (TokenStore), Speichern beim Login, Trennen |
@@ -473,6 +483,10 @@ sobald es `web/app/<modul>/` gibt.
 | `web/app/settings.py` | Einstellungen aus Umgebungsvariablen (`DOCUTAGO_…`, `POSTGRES_PASSWORD`), befüllt aus Infisical |
 | `web/app/jobs.py` | Hintergrundjobs (laufen im Worker) |
 | `web/app/templates/` | Seiten (Jinja2), HTMX; Balken „TESTUMGEBUNG“ in `base.html`, Übersicht `index.html`, Systemprüfung `system.html` |
+| `web/app/templates/_navigation.html`, `_symbole.html` | Seitenleiste (Logo, Module, Bereiche, Benutzer) und die Symbole dazu |
+| `web/app/static/docutago.css` | Aussehen aller Seiten: Farben hell/dunkel, Karten, Kacheln, Tabellen, Filter |
+| `web/app/static/navleiste.css`, `navleiste.js` | Seitenleiste: einklappen, Menü bei schmalem Fenster, Hell/Dunkel |
+| `web/app/static/bilder/` | Docutago-Logo (hell und dunkel), Symbol, Tab-Symbol (`favicon.ico`) |
 | `web/app/static/htmx.min.js` | HTMX 1.9.12, lokal statt aus dem Internet geladen |
 | `web/tests/` | Tests (Zoho-Login, Rechte, Übersicht, Basis) |
 | `deploy/Dockerfile` | ein Image für web und worker (lokal und Server), mit Infisical-CLI |

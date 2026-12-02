@@ -18,6 +18,16 @@ from . import rechte
 
 
 @dataclass(frozen=True)
+class Unterseite:
+    """Unterseite eines Moduls in der Navigationsleiste (z. B. Qualitago → Prüfkatalog)."""
+
+    key: str
+    titel: str
+    pfad: str | None  # None = kommt in einem späteren Schritt
+    schritt: str = ""
+
+
+@dataclass(frozen=True)
 class Modul:
     key: str
     titel: str
@@ -26,27 +36,43 @@ class Modul:
     phase: str  # Phase im Plan, in der das Modul ins Web kommt
     stufe: str = "lesen"
     pfad: str | None = None  # gesetzt, sobald das Modul im Web läuft
+    kurz: str = ""  # Name in der Navigationsleiste (sonst titel)
+    unterseiten: tuple[Unterseite, ...] = ()
+
+    @property
+    def nav_titel(self) -> str:
+        return self.kurz or self.titel
+
+
+# Arbeitsbereiche von Qualitago (wie in der .exe), in der Leiste unter „Qualitago“
+QUALITAGO_BEREICHE: tuple[Unterseite, ...] = (
+    Unterseite("dashboard", "Dashboard", None, "Q6"),
+    Unterseite("berater", "Beratervergleich", None, "Q6"),
+    Unterseite("portfolio", "CRM-Portfolio", None, "Q3"),
+    Unterseite("katalog", "Prüfkatalog", "/qualitago/katalog", "Q1"),
+)
 
 
 MODULE: tuple[Modul, ...] = (
     Modul("basisinfo", "Basisinfo u. DL-Verzeichnis erstellen",
           "Basisinfo und Dienstleisterverzeichnis für einen Mandanten als Excel erstellen.",
-          recht="docutago", phase="P6"),
+          recht="docutago", phase="P6", kurz="Basisinfo erstellen"),
     Modul("basisinfo_import", "Basisinfo Einrichtungen importieren",
           "Einrichtungen aus einer ausgefüllten Basisinfo ins CRM übernehmen.",
-          recht="docutago", phase="P6"),
+          recht="docutago", phase="P6", kurz="Basisinfo importieren"),
     Modul("taetigkeitsbericht", "Tätigkeitsbericht erstellen",
           "DS-Tätigkeitsbericht als Word-Dokument erstellen.",
-          recht="docutago", phase="P6"),
+          recht="docutago", phase="P6", kurz="Tätigkeitsbericht"),
     Modul("ordnerstruktur", "Ordnerstruktur erstellen",
           "Ordnerstruktur und Datei-Rollout in DRACOON.",
-          recht="ordnerstruktur", phase="P8"),
+          recht="ordnerstruktur", phase="P8", kurz="Ordnerstruktur"),
     Modul("dokumente", "Dokumentenerstellung",
           "Dokumente aus den Vorlagen für Mandanten erstellen, Vorlagen verwalten.",
           recht="docutago", phase="P5"),
     Modul("qualitago", "Qualitago QM-Bereich",
           "Prüfergebnisse der Qualitätssicherung ansehen und abhaken.",
-          recht="qualitago", phase="P4", pfad="/qualitago"),
+          recht="qualitago", phase="P4", pfad="/qualitago", kurz="Qualitago",
+          unterseiten=QUALITAGO_BEREICHE),
     Modul("abgleich", "Dokumentenabgleich",
           "Kundenanpassungen in alten Dokumenten finden und übernehmen.",
           recht="dokumentenabgleich", phase="P7"),
