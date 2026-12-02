@@ -14,3 +14,8 @@ target-version = "py314"
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "B"]
+
+[tool.ruff.lint.per-file-ignores]
+# Wörtlich aus der .exe kopiert (siehe core/HERKUNFT.md). Bleibt bewusst unverändert,
+# damit Änderungen der .exe leicht nachgezogen werden können.
+"core/zoho/client.py" = ["B023", "E401", "E501", "E701", "E722", "F401", "F541", "F811"]
