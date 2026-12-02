@@ -1,0 +1,10 @@
+{% extends "qualitago/basis.html" %}
+{% block titel %}Tagesstand – Qualitago – {% endblock %}
+{% block qinhalt %}
+<h1>Tagesstand</h1>
+<p class="unterzeile">Wie „Tagesdaten neu laden“ in der Docutago-.exe: Verkaufsprojekte, Termine und Aufgaben werden aus
+  Zoho CRM und Zoho Projects gelesen und gegen die Qualitätskriterien geprüft. Das dauert einige Minuten und läuft
+  im Hintergrund – du kannst die Seite währenddessen verlassen. Es gibt immer nur einen Ladevorgang für alle.</p>
+
+{% include "qualitago/_tagesstand.html" %}
+{% endblock %}

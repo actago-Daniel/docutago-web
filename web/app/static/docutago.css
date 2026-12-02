@@ -164,3 +164,19 @@ table.rechte td { padding: 5px 18px 5px 0; border-bottom: 1px solid var(--line);
   body { background: #fff; }
   .karte, .kachel, .tabelle-rahmen { box-shadow: none; }
 }
+
+/* Qualitago-Tagesstand: Stand und Ladevorgang nebeneinander, schmal untereinander */
+.tagesstand { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 16px; align-items: start; }
+.tagesstand > .meldung { grid-column: 1 / -1; margin: 0; }
+.tagesstand .karte h2 { margin: 0 0 12px; font-size: 1.05em; }
+.werte { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 16px; margin: 0; }
+.werte dt { color: var(--muted); }
+.werte dd { margin: 0; overflow-wrap: anywhere; }
+.lauf-text { margin: 10px 0 4px; }
+.meldung.warn, .ergebnis.warn { background: var(--warn-bg); border-color: var(--warn-line); color: var(--warn-ink); }
+.ergebnis { border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 14px; margin: 0 0 14px; }
+.ergebnis.ok { background: var(--ok-bg); border-color: var(--ok-line); color: var(--ok-ink); }
+.ergebnis.fehler { background: var(--err-bg); border-color: var(--err-ink); color: var(--err-ink); }
+.ergebnis .hinweis { color: inherit; opacity: .8; }
+.hinweis.autolauf { display: flex; gap: 6px; align-items: flex-start; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
+.hinweis.autolauf svg { flex: none; margin-top: 2px; }

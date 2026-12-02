@@ -59,7 +59,7 @@ services:
   worker:
     <<: *app
     # RQ läuft nicht unter Windows, deshalb bleibt der Worker immer in Docker
-    command: rq worker schnell --url redis://redis:6379/0
+    command: python -m web.app.worker
     environment:
       DOCUTAGO_ENV: dev
       DOCUTAGO_DB_HOST: db

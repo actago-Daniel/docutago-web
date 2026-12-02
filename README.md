@@ -335,6 +335,23 @@ Datenbank (Warnung), Test und Live nicht.
 Datenbank-Tests (`web/tests/test_tokenspeicher.py`) laufen gegen eine echte PostgreSQL in einem
 eigenen, danach gelöschten Schema: `DOCUTAGO_TEST_DATENBANK_URL`, sonst die lokale Entwicklungs-
 Datenbank (`docker compose -f deploy/compose.dev.yaml up db`). Ohne Datenbank werden sie übersprungen.
+Genauso die Tests der Hintergrundläufe (`web/tests/test_hintergrund.py`): sie brauchen ein redis
+(`DOCUTAGO_TEST_REDIS_URL`, sonst das lokale redis, Datenbank 15 – `… up db redis`). Am PC zeigt
+`.\ablauf pruefen` deshalb bis zu 10 „s“, wenn db und redis nicht laufen.
+
+### Hintergrundläufe
+
+Lange Arbeiten laufen im Worker-Container über redis/RQ (`web/app/hintergrund.py`). Warteschlangen:
+`schnell` (Test-Job, kurze Aufgaben) und `lang` (z. B. Qualitago-Tagesstand, mehrere Minuten); der
+Worker bedient beide und führt nebenher den Zeitplan aus (`python -m web.app.worker`, `web/app/worker.py`). Ein `EinzelLauf` sorgt dafür, dass ein Lauf wie
+„Tagesstand laden“ nur einmal gleichzeitig läuft (Sperre in redis), zeigt Fortschritt und Ergebnis
+(24 h) und kann abgebrochen werden – der Job fragt den Abbruch regelmäßig ab, wie der
+Abbrechen-Knopf der .exe. Der Worker liest die Zoho-Anmeldung der startenden Person aus der
+Datenbank (`ZohoTokenDb`, mit `KurzzeitTokens` eine Minute zwischengespeichert).
+
+Lokal: Nach einer Änderung am Worker (z. B. `web/app/worker.py`, Zeile in `deploy/compose.dev.yaml`) den Worker neu starten
+(`docker compose -f deploy/compose.dev.yaml up -d --build worker`). Der lokale Worker braucht für
+echte Zoho-Läufe dieselben Werte wie die Web-App (Variante B, `infisical run --env=dev -- …`).
 
 ## Rechte aus dem Admin-Panel (P0-02a)
 
@@ -407,7 +424,7 @@ nur die Oberfläche – Schritt für Schritt, jeder einzeln ausgerollt. Zugang: 
 | Schritt | Inhalt | Stand |
 | --- | --- | --- |
 | Q1 | Bereiche in der Seitenleiste unter Qualitago, **Prüfkatalog** mit Filtern Prozess, Quelle, Suche (QM-01, QM-10) | fertig |
-| Q2 | Tagesstand laden im Hintergrund, Datenstand (QM-02) | offen |
+| Q2 | **Tagesstand** laden im Hintergrund mit Fortschritt und Abbrechen, automatisch jeden Morgen, Stand in der Datenbank (QM-02); ohne DRACOON bis P0-09 | fertig |
 | Q3 | CRM-Portfolio (QM-06) | offen |
 | Q4 | Kriterienliste und Prüfdetails (QM-07, QM-09) | offen |
 | Q5 | Abhaken – dieselbe Datei im DRACOON-Raum wie die .exe (QM-08) | offen, braucht DRACOON |
@@ -416,6 +433,23 @@ nur die Oberfläche – Schritt für Schritt, jeder einzeln ausgerollt. Zugang: 
 
 Noch fehlende Bereiche stehen in der Seitenleiste ausgegraut mit „folgt“. Filter laufen über HTMX
 (nur die Tabelle wird neu geladen) und stehen in der Adresse, funktionieren also auch ohne JavaScript.
+
+**Tagesstand** (`/qualitago/tagesstand`, `web/app/tagesstand.py`): wie „Tagesdaten neu laden“ in der
+.exe, derselbe Ladecode (`core/qm/headless_load.py`). Gestartet wird mit Recht „bearbeiten“; gelesen
+wird mit der Zoho-Anmeldung der Person, die startet (also mit ihren CRM-Rechten), nur lesend. Es läuft
+immer nur ein Ladevorgang für alle; jeder sieht dessen Fortschritt. Der fertige Stand liegt als
+gzip-JSON im Format der Tagesstand-Datei der .exe in der Tabelle `qualitago_tagesstand` (die letzten
+10 bleiben). Bis die Web-App sich bei DRACOON anmelden kann (P0-09), stehen die my.actago-Regeln als
+„nicht geprüft“ im Stand. Die .exe und ihr DRACOON-Raum bleiben unberührt.
+
+**Automatisch jeden Morgen** (`web/app/zeitplan.py`): Der Worker lädt den Tagesstand jeden Tag um
+`DOCUTAGO_QUALITAGO_AUTOLAUF_ZEIT` (Standard 07:00) selbst – mit der gespeicherten Zoho-Anmeldung der
+Person in `DOCUTAGO_QUALITAGO_AUTOLAUF` (Infisical, leer = aus). Diese Person muss sich in der
+Umgebung einmal mit Zoho angemeldet haben und darf die Verbindung auf der Systemprüfung nicht
+trennen; gelesen wird mit ihren CRM-Rechten. Gibt es für den Tag schon einen Stand (von Hand
+geladen), fällt der Lauf aus; war der Worker um 07:00 nicht da, wird er nachgeholt. Der Lauf ist
+derselbe wie beim Knopf (einer für alle, mit Fortschritt und Abbrechen) und steht auf der Seite als
+„automatisch“.
 
 ## Kern `core/` (Phase 2)
 
@@ -473,7 +507,7 @@ sobald es `web/app/<modul>/` gibt.
 | `core/tests/` | Tests des Kerns, u. a. Import-Wächter |
 | `web/app/main.py` | Routen: Anmeldung (Zoho und Test), Übersicht `/`, Systemprüfung `/system`, Test-Job, Job-Status, /health |
 | `web/app/gemeinsam.py` | Gemeinsame Teile aller Seiten: Vorlagen, Anmeldung, Rechteprüfung (`pruefe_recht`), Daten der Seitenleiste (`nav_daten`), `seite()` |
-| `web/app/qualitago.py`, `templates/qualitago/` | Qualitago im Web (Phase 4): Bereiche, Prüfkatalog |
+| `web/app/qualitago.py`, `templates/qualitago/` | Qualitago im Web (Phase 4): Bereiche, Prüfkatalog, Tagesstand |
 | `web/app/module.py` | Module als Kacheln der Übersicht (wie die Knöpfe der .exe): Titel, nötiges Recht, Phase, `pfad` sobald im Web |
 | `web/app/zoho_oauth.py` | Zoho-OAuth: Weiterleitung, `state`, Code-Tausch, Benutzer prüfen |
 | `web/app/tokenspeicher.py` | Gespeicherte Anmeldungen: Tabelle `oauth_tokens`, `ZohoTokenDb` (TokenStore), Speichern beim Login, Trennen |
@@ -481,7 +515,10 @@ sobald es `web/app/<modul>/` gibt.
 | `web/app/datenbank.py`, `web/app/migrationen/` | Verbindung und SQL-Migrationen (beim Start) |
 | `web/app/rechte.py` | Rechte aus dem Admin-Panel: Views, Abfrage, Zwischenspeicher, Stufen |
 | `web/app/settings.py` | Einstellungen aus Umgebungsvariablen (`DOCUTAGO_…`, `POSTGRES_PASSWORD`), befüllt aus Infisical |
-| `web/app/jobs.py` | Hintergrundjobs (laufen im Worker) |
+| `web/app/jobs.py` | Hintergrundjobs (laufen im Worker): Test-Job, Qualitago-Tagesstand |
+| `web/app/hintergrund.py` | redis/RQ: Warteschlangen `schnell`/`lang`, `EinzelLauf` (nur ein Lauf, Fortschritt, Abbruch), `JobRueckmeldung` |
+| `web/app/tagesstand.py` | Qualitago-Tagesstand laden und speichern (Tabelle `qualitago_tagesstand`) |
+| `web/app/zeitplan.py`, `web/app/worker.py` | Zeitplan (Tagesstand jeden Morgen) und Start des Worker-Containers |
 | `web/app/templates/` | Seiten (Jinja2), HTMX; Balken „TESTUMGEBUNG“ in `base.html`, Übersicht `index.html`, Systemprüfung `system.html` |
 | `web/app/templates/_navigation.html`, `_symbole.html` | Seitenleiste (Logo, Module, Bereiche, Benutzer) und die Symbole dazu |
 | `web/app/static/docutago.css` | Aussehen aller Seiten: Farben hell/dunkel, Karten, Kacheln, Tabellen, Filter |

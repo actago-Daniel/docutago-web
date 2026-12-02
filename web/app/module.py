@@ -50,6 +50,7 @@ QUALITAGO_BEREICHE: tuple[Unterseite, ...] = (
     Unterseite("berater", "Beratervergleich", None, "Q6"),
     Unterseite("portfolio", "CRM-Portfolio", None, "Q3"),
     Unterseite("katalog", "Prüfkatalog", "/qualitago/katalog", "Q1"),
+    Unterseite("tagesstand", "Tagesstand", "/qualitago/tagesstand", "Q2"),
 )
 
 

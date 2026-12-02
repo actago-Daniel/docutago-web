@@ -14,6 +14,7 @@ Standardwerten und der Test-Anmeldung.
 
 from __future__ import annotations
 
+import re
 from urllib.parse import quote
 
 from pydantic import AliasChoices, Field, SecretStr
@@ -85,6 +86,11 @@ class Settings(BaseSettings):
     # Mehrere mit Komma: mit dem ersten wird verschlüsselt, alle können entschlüsseln (Wechsel).
     token_schluessel: SecretStr = SecretStr(DEV_TOKEN_SCHLUESSEL)
 
+    # Qualitago-Tagesstand jeden Tag automatisch laden (web/app/zeitplan.py, läuft im Worker).
+    # Wert: E-Mail der Person, deren gespeicherte Zoho-Anmeldung dafür genutzt wird; leer = aus.
+    qualitago_autolauf: str = ""
+    qualitago_autolauf_zeit: str = "07:00"  # Uhrzeit (Europe/Berlin), HH:MM
+
     @property
     def datenbank_url(self) -> str:
         if self.database_url:
@@ -123,6 +129,10 @@ def pruefen(cfg: Settings) -> None:
         fehler.append("AP_ACCESS_KEY (Schlüssel für das Admin-Panel)")
     if cfg.token_schluessel.get_secret_value() in ("", DEV_TOKEN_SCHLUESSEL):
         fehler.append("DOCUTAGO_TOKEN_SCHLUESSEL (Schlüssel für die gespeicherten Anmeldungen)")
+    if cfg.qualitago_autolauf and not cfg.qualitago_autolauf.strip().lower().endswith("@" + cfg.allowed_domain):
+        fehler.append(f"DOCUTAGO_QUALITAGO_AUTOLAUF (E-Mail @{cfg.allowed_domain} oder leer)")
+    if not re.fullmatch(r"([01]?\d|2[0-3]):[0-5]\d", cfg.qualitago_autolauf_zeit.strip()):
+        fehler.append("DOCUTAGO_QUALITAGO_AUTOLAUF_ZEIT (Uhrzeit HH:MM, z. B. 07:00)")
     if fehler:
         raise RuntimeError(
             f"In Infisical ({cfg.env}) fehlen oder sind ungültig: {', '.join(fehler)} – siehe deploy/infisical-schluessel.txt"
