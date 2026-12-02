@@ -1,22 +1,35 @@
+{#- Prüfkatalog: passt immer in die Breite. Spalten mit festen Anteilen, Texte brechen um;
+    wird der Platz zu knapp (Zoom, schmales Fenster), wird jede Zeile zur Karte (docutago.css, „katalog“). -#}
 <p class="hinweis">{{ kriterien|length }} von 29 Kriterien</p>
-<div class="tabelle-rahmen">
-<table class="tabelle">
+<div class="tabelle-rahmen katalog-rahmen">
+<table class="tabelle katalog">
+  <colgroup>
+    <col class="k-id"><col class="k-kennzahl"><col class="k-nachweis"><col class="k-quelle">
+    <col class="k-soll"><col class="k-ampel"><col class="k-ampel"><col class="k-ampel">
+  </colgroup>
   <thead>
     <tr>
-      <th>ID</th><th>Prozess</th><th>Kennzahl</th><th>Beschreibung</th><th>Nachweis</th><th>Quelle</th>
-      <th>Sollzustand</th><th class="ampel-orange">Orange</th><th class="ampel-rot">Rot</th>
-      <th class="ampel-eskalation">Eskalation</th><th>Hinweise</th>
+      <th>ID</th><th>Kennzahl</th><th>Nachweis</th><th>Quelle</th><th>Sollzustand</th>
+      <th class="ampel-orange">Orange</th><th class="ampel-rot">Rot</th><th class="ampel-eskalation">Eskalation</th>
     </tr>
   </thead>
   <tbody>
   {% for k in kriterien %}
+    {% if loop.first or k.prozess != loop.previtem.prozess %}
+    <tr class="gruppe"><th colspan="8" scope="colgroup">{{ k.prozess }}</th></tr>
+    {% endif %}
     <tr>
-      <td class="zahl">{{ k.id }}</td><td>{{ k.prozess }}</td><td><strong>{{ k.kennzahl }}</strong></td>
-      <td class="breit">{{ k.beschreibung }}</td><td class="breit">{{ k.nachweis }}</td><td>{{ k.quelle }}</td><td>{{ k.soll }}</td>
-      <td>{{ k.orange }}</td><td>{{ k.rot }}</td><td>{{ k.eskalation }}</td><td>{{ k.hinweise }}</td>
+      <td class="zahl" data-feld="ID">{{ k.id }}</td>
+      <td data-feld="Kennzahl"><div><strong>{{ k.kennzahl }}</strong><span class="unterzeile">{{ k.beschreibung }}</span></div></td>
+      <td data-feld="Nachweis"><div>{{ k.nachweis }}{% if k.hinweise %}<span class="unterzeile"><b>Hinweis:</b> {{ k.hinweise }}</span>{% endif %}</div></td>
+      <td data-feld="Quelle"><div>{{ k.quelle }}</div></td>
+      <td data-feld="Sollzustand"><div>{{ k.soll }}</div></td>
+      <td data-feld="Orange" class="ampel-orange-feld"><div>{{ k.orange }}</div></td>
+      <td data-feld="Rot" class="ampel-rot-feld"><div>{{ k.rot }}</div></td>
+      <td data-feld="Eskalation" class="ampel-eskalation-feld"><div>{{ k.eskalation }}</div></td>
     </tr>
   {% else %}
-    <tr><td colspan="11" class="hinweis">Kein Kriterium passt zu den Filtern.</td></tr>
+    <tr><td colspan="8" class="hinweis">Kein Kriterium passt zu den Filtern.</td></tr>
   {% endfor %}
   </tbody>
 </table>
