@@ -12,6 +12,8 @@ Zeigt, dass die Bausteine der Zielarchitektur zusammenspielen:
   Test-Job und /health liegen auf der Seite /system
 - Zoho-Anmeldung dauerhaft und verschlüsselt gespeichert (web/app/tokenspeicher.py),
   Datenbank-Migrationen beim Start (web/app/datenbank.py)
+- Module als eigene Router: Qualitago in web/app/qualitago.py; gemeinsame Hilfen
+  (Anmeldung, Rechte, Vorlagen) in web/app/gemeinsam.py
 
 Wichtig (siehe Plan, E2): Routen sind normale `def`-Funktionen. FastAPI führt
 sie im Thread-Pool aus, blockierende Aufrufe halten so nicht den ganzen Server an.
@@ -29,13 +31,13 @@ import redis
 from fastapi import FastAPI, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
-from fastapi.templating import Jinja2Templates
 from rq import Queue
 from rq.exceptions import NoSuchJobError
 from rq.job import Job
 from starlette.middleware.sessions import SessionMiddleware
 
-from . import datenbank, module, rechte, tokenspeicher, zoho_oauth
+from . import datenbank, module, qualitago, rechte, tokenspeicher, zoho_oauth
+from .gemeinsam import KeinZugriff, current_user, pruefe_recht, recht_fehlt_text, templates
 from .jobs import demo_job
 from .settings import settings
 
@@ -70,24 +72,11 @@ app.add_middleware(
 )
 
 app.mount("/static", StaticFiles(directory=str(Path(__file__).parent / "static")), name="static")  # htmx liegt lokal, kein CDN
-templates = Jinja2Templates(directory=str(Path(__file__).parent / "templates"))
-# Für den Balken „TESTUMGEBUNG“ (DOCUTAGO_ENV=staging), als Funktion, damit Tests umschalten können
-templates.env.globals["umgebung"] = lambda: settings.env
+app.include_router(qualitago.router)
 redis_conn = redis.Redis.from_url(settings.redis_url, socket_connect_timeout=3, socket_timeout=5)
 queue_fast = Queue("schnell", connection=redis_conn)
 
-VIEW_NAMEN = {v.key: v.label for v in rechte.VIEWS}
-
-
 # ---------------------------------------------------------------- Rechte
-
-class KeinZugriff(Exception):
-    """Wird zur Seite „Kein Zugriff“ (403) bzw. „Rechteprüfung nicht möglich“ (503)."""
-
-    def __init__(self, status: int, titel: str, text: str):
-        super().__init__(text)
-        self.status, self.titel, self.text = status, titel, text
-
 
 @app.exception_handler(KeinZugriff)
 def kein_zugriff_seite(request: Request, exc: KeinZugriff):
@@ -98,31 +87,6 @@ def kein_zugriff_seite(request: Request, exc: KeinZugriff):
         {"user": current_user(request), "titel": exc.titel, "text": exc.text},
         status_code=exc.status,
     )
-
-
-def rechte_holen(email: str) -> dict[str, str]:
-    """Rechte aus dem Panel; Fehler werden zu KeinZugriff (geschlossen ausfallen)."""
-    try:
-        return rechte.rechte_von(email, settings)
-    except rechte.PersonUnbekannt as exc:
-        raise KeinZugriff(403, "Kein Zugriff", str(exc)) from exc
-    except rechte.PanelNichtErreichbar as exc:
-        raise KeinZugriff(503, "Rechteprüfung nicht möglich",
-                          f"{exc} Ohne Rechteprüfung gibt es keinen Zugriff – bitte später erneut versuchen.") from exc
-
-
-def recht_fehlt_text(view: str, stufe: str) -> str:
-    return (f"Dir fehlt im Admin-Panel das Recht „{VIEW_NAMEN.get(view, view)}“ "
-            f"(mindestens „{stufe}“). Bitte bei der Verwaltung anfragen.")
-
-
-def pruefe_recht(request: Request, view: str, stufe: str = "lesen") -> tuple[dict, dict[str, str]]:
-    """Angemeldet und Recht vorhanden? Gibt (Benutzer, Rechte) zurück."""
-    user = require_user(request)
-    vorhanden = rechte_holen(user["email"])
-    if not rechte.darf(vorhanden, view, stufe):
-        raise KeinZugriff(403, "Kein Zugriff", recht_fehlt_text(view, stufe))
-    return user, vorhanden
 
 
 def anmelden_erlaubt(email: str) -> str | None:
@@ -137,17 +101,6 @@ def anmelden_erlaubt(email: str) -> str | None:
 
 
 # ---------------------------------------------------------------- Hilfen
-
-def current_user(request: Request) -> dict | None:
-    return request.session.get("user")
-
-
-def require_user(request: Request) -> dict:
-    user = current_user(request)
-    if not user:
-        raise HTTPException(status_code=401, detail="Nicht angemeldet")
-    return user
-
 
 def zoho_status(email: str) -> bool | None:
     """True = Zoho-Anmeldung gespeichert, False = nicht gespeichert, None = Datenbank nicht erreichbar."""

@@ -1,0 +1,28 @@
+{% extends "qualitago/basis.html" %}
+{% block qinhalt %}
+<h1>Prüfkatalog</h1>
+<p class="hinweis">Anforderungskatalog mit allen {{ anzahl_kriterien }} Kriterien – schreibgeschützt aus dem
+  Qualitätsanforderungskatalog (Stand 03.08.2026), wie in der .exe.</p>
+
+<form class="q-filter" hx-get="/qualitago/katalog" hx-target="#katalog-tabelle" hx-push-url="true"
+      hx-trigger="change, input changed delay:300ms from:#suche">
+  <label>Prozess
+    <select name="prozess">
+      <option value="">Alle</option>
+      {% for p in prozesse %}<option value="{{ p }}" {% if filter.prozess == p %}selected{% endif %}>{{ p }}</option>{% endfor %}
+    </select>
+  </label>
+  <label>Quelle
+    <select name="quelle">
+      <option value="">Alle</option>
+      {% for q in quellen %}<option value="{{ q }}" {% if filter.quelle == q %}selected{% endif %}>{{ q }}</option>{% endfor %}
+    </select>
+  </label>
+  <label>Suche
+    <input id="suche" name="suche" type="search" value="{{ filter.suche }}" placeholder="Kennzahl, Beschreibung, Nachweis …">
+  </label>
+  <noscript><button type="submit">Filtern</button></noscript>
+</form>
+
+<div id="katalog-tabelle">{% include "qualitago/_katalog_tabelle.html" %}</div>
+{% endblock %}

@@ -70,9 +70,10 @@ def test_jedes_modul_haengt_an_einem_bekannten_recht():
         assert m.stufe in rechte.STUFEN, m.key
 
 
-def test_noch_kein_modul_im_web():
-    # Ändert sich, sobald das erste Modul (Qualitago, P4) umgezogen ist
-    assert all(not k.aktiv for k in module.kacheln({v: "verwalten" for v in rechte.VIEW_KEYS}))
+def test_im_web_bisher_nur_qualitago():
+    # Ändert sich mit jedem Modul, das ins Web umzieht
+    aktiv = [k.modul.key for k in module.kacheln({v: "verwalten" for v in rechte.VIEW_KEYS}) if k.aktiv]
+    assert aktiv == ["qualitago"]
 
 
 def test_kacheln_nur_mit_recht():
@@ -100,7 +101,8 @@ def test_startseite_zeigt_alle_kacheln_lokal_ohne_panel(monkeypatch):
     assert seite.status_code == 200
     for m in module.MODULE:
         assert m.titel in seite.text
-    assert seite.text.count("Noch in der Docutago-.exe") == len(module.MODULE)
+    assert seite.text.count("Noch in der Docutago-.exe") == len(module.MODULE) - 1  # Qualitago ist im Web
+    assert '<a class="kachel" href="/qualitago">' in seite.text
     assert "Test-Job starten" not in seite.text  # liegt jetzt auf /system
     assert 'href="/system"' in seite.text
 
