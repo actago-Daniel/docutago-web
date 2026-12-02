@@ -5,7 +5,8 @@ Die .exe (Repo `actago/docutago`) wird hier nicht verändert und läuft weiter w
 
 Stand: Gerüst aus Phase 1 (P1-07) plus Zoho-Login (P1-07b), Betrieb mit Test- und
 Live-Umgebung auf eigenem Server, Arbeitsablauf wie bei der Büro App, alle Einstellungen
-und Geheimnisse in **Infisical** (E13) – es gibt keine `.env`-Dateien. Fachmodule kommen ab Phase 4.
+und Geheimnisse in **Infisical** (E13) – es gibt keine `.env`-Dateien. Fachmodule kommen ab Phase 4;
+seit Phase 2 gibt es den Kern `core/` für die aus der .exe übernommene Fachlogik.
 Plan: siehe Claude Doc „Docutago als Web-App – Umstellungsplan“.
 
 ## Überblick: Lokal, Test, Live
@@ -27,7 +28,8 @@ beide Adressen. Läuft der Test nicht, antwortet nur dessen Adresse mit Fehler 5
 
 ## Voraussetzungen
 
-- Python 3.12 (wie im Docker-Image)
+- Python 3.14 (wie im Docker-Image): `winget install Python.Python.3.14`, dann im Projektordner
+  `py -3.14 -m venv .venv` und `.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt`
 - Docker Desktop (für PostgreSQL, redis und den Worker)
 - PyCharm (optional)
 - Git und GitHub CLI: `winget install GitHub.cli`, PowerShell neu öffnen, `gh auth login`
@@ -77,7 +79,7 @@ Wichtig:
 
 1. **File → Open** → diesen Ordner `docutago-web` öffnen.
 2. Interpreter: **Settings → Project → Python Interpreter → Add Interpreter →
-   Virtualenv**, Ordner `.venv` im Projekt, Python 3.12.
+   Virtualenv**, Ordner `.venv` im Projekt, Python 3.14.
 3. Im PyCharm-Terminal: `pip install -r requirements-dev.txt`
 4. Infisical-CLI installiert und `infisical login` erledigt (siehe oben). Ohne Login startet die
    App trotzdem – dann mit der lokalen Test-Anmeldung statt Zoho.
@@ -333,6 +335,22 @@ python -m ruff check .
 oder `.\ablauf pruefen` bzw. in PyCharm die Konfiguration **Tests**. Zoho wird dabei nur
 nachgestellt. `.\ablauf test` lädt nur hoch, wenn beides grün ist.
 
+## Kern `core/` (Phase 2)
+
+Die Fachlogik der .exe wird nach `core/` **kopiert** – die .exe selbst bleibt unverändert.
+Woher jede Datei stammt und was angepasst wurde, steht in `core/HERKUNFT.md`; ändert sich
+die Quelldatei in der .exe später noch, wird die Änderung dort von Hand nachgezogen.
+
+Regeln (Plan 5.4), geprüft vom Import-Wächter `core/tests/test_grenzen.py`:
+
+- kein Qt, kein Windows (win32com, pythoncom, winreg), kein keyring, kein webbrowser;
+- `core` importiert nie `web` – die Web-Schicht ruft den Kern auf, nicht umgekehrt;
+- Tokens, Fortschritt, Abbruch, Dateien, Einstellungen und „heute“ nur über die Ports in
+  `core/ports.py` (TokenStore, Progress, Cancel, FileStore, UserSettings, OfficeOps, Clock);
+- Zeitzone immer Europe/Berlin (`ports.SystemUhr`), der Container läuft sonst in UTC.
+
+Die Tests liegen in `core/tests/` und laufen mit `pytest` (und damit in `ablauf`) automatisch mit.
+
 ## Entwicklungsdoku in Obsidian
 
 `werkzeuge\obsidian_doku.py` schreibt die Doku in den Vault **`C:\Projekte\DocutagoWeb-Doku`**
@@ -354,6 +372,8 @@ sobald es `web/app/<modul>/` gibt.
 
 | Datei | Zweck |
 | --- | --- |
+| `core/` | Kern: aus der .exe übernommene Fachlogik ohne Qt/Windows, Ports (`ports.py`), Herkunft (`HERKUNFT.md`) |
+| `core/tests/` | Tests des Kerns, u. a. Import-Wächter |
 | `web/app/main.py` | Routen: Anmeldung (Zoho und Test), Startseite, Test-Job, Job-Status, /health |
 | `web/app/zoho_oauth.py` | Zoho-OAuth: Weiterleitung, `state`, Code-Tausch, Benutzer prüfen |
 | `web/app/rechte.py` | Rechte aus dem Admin-Panel: Views, Abfrage, Zwischenspeicher, Stufen |
@@ -386,4 +406,4 @@ sobald es `web/app/<modul>/` gibt.
 
 Token-Speicher mit Verschlüsselung und Refresh-Token (Plan 4.3), DRACOON-Verbindung, CSRF-Token für Formulare, Sitzungen in
 der Datenbank, Job-Tabelle und Datenbank-Migrationen, Überwachung mit Uptime Kuma/ntfy (E14),
-Fachmodule.
+Fachmodule. Im Kern bisher nur die Ports und `errors.py` – die Clients (Zoho, DRACOON) folgen als nächstes.

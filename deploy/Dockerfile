@@ -1,5 +1,5 @@
 # Docutago Web – ein Image für web und worker (lokal und Server)
-FROM python:3.12-slim
+FROM python:3.14-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
@@ -22,6 +22,7 @@ COPY requirements.txt /app/requirements.txt
 RUN pip install --no-cache-dir -r /app/requirements.txt \
     && useradd --create-home --uid 1000 docutago
 
+COPY --chown=docutago:docutago core /app/core
 COPY --chown=docutago:docutago web /app/web
 USER docutago
 
