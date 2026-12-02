@@ -108,7 +108,7 @@ services:
       APP_DOMAIN: ${APP_DOMAIN:-docutago.actago.info}
       APP_DOMAIN_TEST: ${APP_DOMAIN_TEST:-docutago-test.actago.info}
       TLS_MODUS: ${TLS_MODUS:-hetzner}
-      ACME_EMAIL: ${ACME_EMAIL:-}
+      ACME_EMAIL: ${ACME_EMAIL:-it@actago.de}  # nie leer: Caddy bricht sonst beim Start ab
       HETZNER_API_TOKEN: ${HETZNER_API_TOKEN:-}
     # BIND_IP auf die IP des internen Netzes setzen, damit nicht auf allen
     # Schnittstellen gelauscht wird. Leer = alle.

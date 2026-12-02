@@ -18,7 +18,7 @@
 # Die Namen (APP_DOMAIN, APP_DOMAIN_TEST) stehen in Infisical, hier muss nichts geändert werden.
 # Gestartet wird immer über deploy.sh bzw. install-linux.sh – die holen die Werte aus Infisical.
 {
-	email {$ACME_EMAIL:admin@actago.de}
+	email {$ACME_EMAIL:it@actago.de}
 }
 
 # --- Zertifikat über Hetzner-DNS (Let's Encrypt, erneuert sich selbst) ------
