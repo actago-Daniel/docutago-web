@@ -137,10 +137,10 @@ def test_anmeldung_person_im_panel_unbekannt(panel):
     assert "nicht als Benutzer angelegt" in resp.text
 
 
-def test_startseite_zeigt_rechte_und_job_knopf(panel):
+def test_systemseite_zeigt_rechte_und_job_knopf(panel):
     client = TestClient(app)
     assert anmelden(client).status_code == 303
-    seite = client.get("/")
+    seite = client.get("/system")
     assert seite.status_code == 200
     assert "Deine Rechte" in seite.text and "bearbeiten" in seite.text
     assert "Test-Job starten" in seite.text
@@ -160,7 +160,7 @@ def test_nur_lesen_darf_keinen_job_starten(panel):
     client = TestClient(app)
     panel.return_value = Antwort(200, [zeile("docutago", "lesen")])
     anmelden(client)
-    assert "Test-Job starten" not in client.get("/").text
+    assert "Test-Job starten" not in client.get("/system").text
     resp = client.post("/jobs/demo", headers={"HX-Request": "true"})
     assert resp.status_code == 403
     assert "bearbeiten" in resp.text

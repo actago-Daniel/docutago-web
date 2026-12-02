@@ -8,7 +8,8 @@
   <style>
     body { font-family: "Segoe UI", Calibri, sans-serif; margin: 0; background: #f6f6f4; color: #222; }
     header { background: #fff; border-bottom: 1px solid #ddd; padding: 12px 24px; display: flex; justify-content: space-between; align-items: center; }
-    main { max-width: 720px; margin: 32px auto; background: #fff; padding: 24px 32px; border: 1px solid #ddd; border-radius: 8px; }
+    header a { color: inherit; text-decoration: none; }
+    main { max-width: 960px; margin: 32px auto; background: #fff; padding: 24px 32px; border: 1px solid #ddd; border-radius: 8px; }
     button { padding: 8px 16px; border-radius: 6px; border: 1px solid #888; background: #fff; cursor: pointer; }
     button.primaer { background: #e5551b; color: #fff; border-color: #e5551b; }
     input { padding: 8px; width: 100%; box-sizing: border-box; margin: 8px 0 16px; }
@@ -16,15 +17,32 @@
     .balken > div { height: 100%; background: #e5551b; }
     .fehler { color: #b00020; }
     .hinweis { color: #666; font-size: 0.9em; }
+    .fuss { margin-top: 32px; }
     h2 { font-size: 1.1em; margin-top: 28px; }
     table.rechte { border-collapse: collapse; }
     table.rechte td { padding: 4px 16px 4px 0; border-bottom: 1px solid #eee; }
     .testbalken { background: #b00020; color: #fff; text-align: center; padding: 6px 12px; font-weight: 600; letter-spacing: 0.05em; }
+
+    /* Übersicht: Verbindungen und Modul-Kacheln (wie die Knöpfe der .exe) */
+    .verbindungen { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0 24px; }
+    .verbindung { font-size: 0.85em; padding: 4px 10px; border-radius: 999px; background: #f0f0ee; color: #555; border: 1px solid #ddd; }
+    .verbindung.ok { background: #e8f5ec; color: #1e6b37; border-color: #bfe3ca; }
+    .kacheln { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 16px; margin-bottom: 16px; }
+    .kachel { display: flex; flex-direction: column; gap: 8px; min-height: 130px; padding: 16px; border: 1px solid #ddd; border-radius: 8px;
+              background: #fff; color: inherit; text-decoration: none; }
+    .kachel strong { font-size: 1.02em; }
+    .kachel span { font-size: 0.88em; color: #555; flex: 1; }
+    .kachel .status { font-style: normal; font-size: 0.8em; }
+    a.kachel { border-color: #e5551b; }
+    a.kachel:hover, a.kachel:focus { background: #fff6f2; outline: none; box-shadow: 0 0 0 2px #e5551b33; }
+    a.kachel .status { color: #1e6b37; }
+    .kachel.aus { background: #fafaf8; color: #888; cursor: default; }
+    .kachel.aus span, .kachel.aus .status { color: #999; }
   </style>
 </head>
 <body>
   {% if umgebung() == "staging" %}<div class="testbalken">TESTUMGEBUNG – keine echten Daten eingeben</div>{% endif %}
-  <header><strong>Docutago</strong>{% block kopf %}{% endblock %}</header>
+  <header><a href="/"><strong>Docutago</strong></a>{% block kopf %}{% endblock %}</header>
   <main>{% block inhalt %}{% endblock %}</main>
 </body>
 </html>

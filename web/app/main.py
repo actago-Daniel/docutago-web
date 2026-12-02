@@ -8,6 +8,8 @@ Zeigt, dass die Bausteine der Zielarchitektur zusammenspielen:
   jedem geschützten Zugriff, Stufe lesen < bearbeiten < verwalten
 - PostgreSQL und redis (Prüfung unter /health)
 - Hintergrundjob über redis/RQ mit Fortschrittsanzeige
+- Startseite als Übersicht der Module wie in der .exe (web/app/module.py); Rechte,
+  Test-Job und /health liegen auf der Seite /system
 
 Wichtig (siehe Plan, E2): Routen sind normale `def`-Funktionen. FastAPI führt
 sie im Thread-Pool aus, blockierende Aufrufe halten so nicht den ganzen Server an.
@@ -30,7 +32,7 @@ from rq.exceptions import NoSuchJobError
 from rq.job import Job
 from starlette.middleware.sessions import SessionMiddleware
 
-from . import rechte, zoho_oauth
+from . import module, rechte, zoho_oauth
 from .jobs import demo_job
 from .settings import settings
 
@@ -158,11 +160,24 @@ def health() -> JSONResponse:
 
 @app.get("/", response_class=HTMLResponse)
 def index(request: Request):
+    """Übersicht wie das Hauptfenster der .exe: eine Kachel je Modul, nur mit Recht sichtbar."""
+    if not current_user(request):
+        return RedirectResponse("/login", status_code=303)
+    user, vorhanden = pruefe_recht(request, "docutago", "lesen")
+    return templates.TemplateResponse(request, "index.html", {
+        "user": user,
+        "kacheln": module.kacheln(vorhanden),
+    })
+
+
+@app.get("/system", response_class=HTMLResponse)
+def system(request: Request):
+    """Systemprüfung: eigene Rechte, Test-Job im Worker, Verweis auf /health."""
     if not current_user(request):
         return RedirectResponse("/login", status_code=303)
     user, vorhanden = pruefe_recht(request, "docutago", "lesen")
     meine_rechte = [(v.label, vorhanden[v.key]) for v in rechte.VIEWS if v.key in vorhanden]
-    return templates.TemplateResponse(request, "index.html", {
+    return templates.TemplateResponse(request, "system.html", {
         "user": user,
         "meine_rechte": meine_rechte,
         "darf_jobs": rechte.darf(vorhanden, "docutago", "bearbeiten"),

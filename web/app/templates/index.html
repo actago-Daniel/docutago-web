@@ -4,31 +4,38 @@
 {% endblock %}
 {% block inhalt %}
 <h1>Hallo {{ user.name }}</h1>
-{% if user.quelle == "zoho" %}
-  <p>Angemeldet über Zoho (CRM-Benutzer {{ user.crm_user_id }}).</p>
+
+<div class="verbindungen">
+  {% if user.quelle == "zoho" %}
+    <span class="verbindung ok">Zoho verbunden</span>
+  {% else %}
+    <span class="verbindung">Lokale Test-Anmeldung</span>
+  {% endif %}
+  <span class="verbindung" title="Kommt mit dem ersten Modul, das DRACOON braucht">DRACOON: noch nicht im Web</span>
+</div>
+
+{% if kacheln %}
+  <div class="kacheln">
+    {% for k in kacheln %}
+      {% if k.aktiv %}
+        <a class="kachel" href="{{ k.modul.pfad }}">
+          <strong>{{ k.modul.titel }}</strong>
+          <span>{{ k.modul.beschreibung }}</span>
+          <em class="status ok">{{ k.hinweis }}</em>
+        </a>
+      {% else %}
+        <div class="kachel aus" aria-disabled="true">
+          <strong>{{ k.modul.titel }}</strong>
+          <span>{{ k.modul.beschreibung }}</span>
+          <em class="status">{{ k.hinweis }}</em>
+        </div>
+      {% endif %}
+    {% endfor %}
+  </div>
+  <p class="hinweis">Die Module ziehen nacheinander ins Web um. Bis dahin nutzt du sie wie gewohnt in der Docutago-.exe.</p>
 {% else %}
-  <p class="hinweis">Angemeldet mit der lokalen Test-Anmeldung.</p>
+  <p>Für dich sind noch keine Module freigegeben. Rechte vergibt die Verwaltung im Admin-Panel.</p>
 {% endif %}
 
-<h2>Deine Rechte</h2>
-{% if panel_aktiv %}
-  <p class="hinweis">Aus dem Admin-Panel – Änderungen dort wirken hier nach spätestens 10 Sekunden.</p>
-{% else %}
-  <p class="hinweis">Lokal ohne Admin-Panel-Schlüssel: alle Rechte (nur in der Entwicklung).</p>
-{% endif %}
-<table class="rechte">
-  {% for name, stufe in meine_rechte %}
-    <tr><td>{{ name }}</td><td>{{ stufe }}</td></tr>
-  {% endfor %}
-</table>
-
-<h2>Test für den Hintergrundjob</h2>
-<p>Der Job läuft im Worker, diese Seite zeigt nur den Fortschritt.</p>
-{% if darf_jobs %}
-  <button class="primaer" hx-post="/jobs/demo" hx-target="#job" hx-swap="innerHTML">Test-Job starten</button>
-{% else %}
-  <p class="hinweis">Zum Starten brauchst du „Docutago“ mit der Stufe „bearbeiten“.</p>
-{% endif %}
-<div id="job" style="margin-top: 16px;"></div>
-<p class="hinweis" style="margin-top: 32px;">Zustand von Datenbank und redis: <a href="/health">/health</a></p>
+<p class="hinweis fuss"><a href="/system">Systemprüfung und deine Rechte</a></p>
 {% endblock %}
