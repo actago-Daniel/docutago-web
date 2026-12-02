@@ -10,6 +10,8 @@ Zeigt, dass die Bausteine der Zielarchitektur zusammenspielen:
 - Hintergrundjob über redis/RQ mit Fortschrittsanzeige
 - Startseite als Übersicht der Module wie in der .exe (web/app/module.py); Rechte,
   Test-Job und /health liegen auf der Seite /system
+- Zoho-Anmeldung dauerhaft und verschlüsselt gespeichert (web/app/tokenspeicher.py),
+  Datenbank-Migrationen beim Start (web/app/datenbank.py)
 
 Wichtig (siehe Plan, E2): Routen sind normale `def`-Funktionen. FastAPI führt
 sie im Thread-Pool aus, blockierende Aufrufe halten so nicht den ganzen Server an.
@@ -19,6 +21,7 @@ from __future__ import annotations
 
 import html
 import logging
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 import psycopg
@@ -32,13 +35,31 @@ from rq.exceptions import NoSuchJobError
 from rq.job import Job
 from starlette.middleware.sessions import SessionMiddleware
 
-from . import module, rechte, zoho_oauth
+from . import datenbank, module, rechte, tokenspeicher, zoho_oauth
 from .jobs import demo_job
 from .settings import settings
 
 LOGGER = logging.getLogger("docutago.web")
 
-app = FastAPI(title="Docutago Web", docs_url=None if settings.env != "dev" else "/docs")
+@asynccontextmanager
+async def lebenszyklus(_app: FastAPI):
+    """Beim Start: fehlende Datenbank-Migrationen anwenden.
+
+    Lokal (dev) startet die App auch ohne Datenbank (nur eine Warnung); auf Test und
+    Live bricht der Start ab – dann meldet /health bzw. deploy.sh den Fehler.
+    """
+    try:
+        neu = datenbank.migrieren(settings.datenbank_url)
+        if neu:
+            LOGGER.info("Datenbank-Migrationen angewendet: %s", ", ".join(neu))
+    except Exception as exc:
+        if settings.env != "dev":
+            raise
+        LOGGER.warning("Datenbank nicht erreichbar, Migrationen übersprungen (nur lokal erlaubt): %s", exc)
+    yield
+
+
+app = FastAPI(title="Docutago Web", docs_url=None if settings.env != "dev" else "/docs", lifespan=lebenszyklus)
 app.add_middleware(
     SessionMiddleware,
     secret_key=settings.session_secret,
@@ -128,6 +149,15 @@ def require_user(request: Request) -> dict:
     return user
 
 
+def zoho_status(email: str) -> bool | None:
+    """True = Zoho-Anmeldung gespeichert, False = nicht gespeichert, None = Datenbank nicht erreichbar."""
+    try:
+        return tokenspeicher.verbunden(settings, email)
+    except Exception as exc:  # noqa: BLE001 - Anzeige darf die Seite nicht verhindern
+        LOGGER.warning("Zoho-Status für %s nicht lesbar: %s", email, exc)
+        return None
+
+
 def render_login(request: Request, fehler: str | None = None, status_code: int = 200):
     return templates.TemplateResponse(
         request,
@@ -167,6 +197,7 @@ def index(request: Request):
     return templates.TemplateResponse(request, "index.html", {
         "user": user,
         "kacheln": module.kacheln(vorhanden),
+        "zoho_gespeichert": zoho_status(user["email"]) if user.get("quelle") == "zoho" else None,
     })
 
 
@@ -182,7 +213,25 @@ def system(request: Request):
         "meine_rechte": meine_rechte,
         "darf_jobs": rechte.darf(vorhanden, "docutago", "bearbeiten"),
         "panel_aktiv": settings.admin_panel_aktiv,
+        "zoho_gespeichert": zoho_status(user["email"]) if user.get("quelle") == "zoho" else None,
+        "meldung": request.session.pop("meldung", None),
     })
+
+
+@app.post("/system/zoho-trennen")
+def zoho_trennen(request: Request):
+    """Gespeicherte Zoho-Anmeldung löschen und den Refresh-Token an Zoho zurückgeben."""
+    user, _ = pruefe_recht(request, "docutago", "lesen")
+    try:
+        geloescht = tokenspeicher.trennen(settings, user["email"],
+                                          widerrufen=lambda token: zoho_oauth.revoke(settings, token))
+        request.session["meldung"] = ("Die gespeicherte Zoho-Anmeldung wurde gelöscht. Beim nächsten Login "
+                                      "fragt Zoho einmal nach deiner Zustimmung." if geloescht
+                                      else "Es war keine Zoho-Anmeldung gespeichert.")
+    except Exception as exc:  # noqa: BLE001
+        LOGGER.error("Zoho-Anmeldung von %s nicht gelöscht: %s", user["email"], exc)
+        request.session["meldung"] = "Die Zoho-Anmeldung konnte gerade nicht gelöscht werden. Bitte später erneut versuchen."
+    return RedirectResponse("/system", status_code=303)
 
 
 # ---------------------------------------------------------------- Anmeldung
@@ -209,13 +258,16 @@ def login(request: Request, email: str = Form(...)):
 
 
 @app.get("/auth/zoho/login")
-def zoho_login(request: Request):
-    """Leitet zu Zoho weiter. `state` liegt in der Sitzung und wird im Callback geprüft."""
+def zoho_login(request: Request, zustimmung: bool = False):
+    """Leitet zu Zoho weiter. `state` liegt in der Sitzung und wird im Callback geprüft.
+
+    ``zustimmung=1``: Zoho fragt die Person erneut und gibt dann einen Refresh-Token heraus.
+    """
     if not settings.zoho_login_enabled:
         raise HTTPException(status_code=404)
     state = zoho_oauth.new_state()
     request.session["zoho_state"] = state
-    return RedirectResponse(zoho_oauth.authorize_url(settings, state["value"]), status_code=303)
+    return RedirectResponse(zoho_oauth.authorize_url(settings, state["value"], zustimmung=zustimmung), status_code=303)
 
 
 @app.get("/auth/zoho/callback", response_class=HTMLResponse)
@@ -252,7 +304,21 @@ def zoho_callback(
         LOGGER.info("Zoho-Login ohne Recht abgewiesen: %s", user.email)
         return render_login(request, fehler, 403)
 
-    # Gerüst: Access-Token wird nicht gespeichert und läuft nach einer Stunde ab.
+    # Anmeldung verschlüsselt speichern (Refresh-Token), damit die Web-App später im
+    # Hintergrund in Zoho lesen kann. Fehlt der Refresh-Token, einmal mit Zustimmung neu.
+    try:
+        ergebnis = tokenspeicher.anmeldung_speichern(
+            settings, user.email, tokens, widerrufen=lambda token: zoho_oauth.revoke(settings, token))
+    except Exception as exc:  # noqa: BLE001 - Login klappt trotzdem, Module zeigen dann „nicht verbunden“
+        LOGGER.error("Zoho-Anmeldung von %s nicht gespeichert: %s", user.email, exc)
+        ergebnis = tokenspeicher.GESPEICHERT
+    if ergebnis == tokenspeicher.ZUSTIMMUNG_NOETIG:
+        if request.session.pop("zoho_zustimmung_versucht", False):
+            return render_login(request, "Zoho hat keine dauerhafte Anmeldung herausgegeben. Bitte erneut "
+                                         "anmelden und bei Zoho auf „Akzeptieren“ klicken.", 400)
+        request.session["zoho_zustimmung_versucht"] = True
+        return RedirectResponse("/auth/zoho/login?zustimmung=1", status_code=303)
+
     request.session.clear()  # neue Sitzung nach dem Login (Schutz vor Session Fixation)
     request.session["user"] = {
         "email": user.email,

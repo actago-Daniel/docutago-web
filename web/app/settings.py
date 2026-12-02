@@ -21,6 +21,22 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 DEV_SECRET = "nur-lokal-nicht-verwenden"
 DEV_DB_PASSWORT = "docutago-dev"
+# Muss zu web/app/verschluesselung.py DEV_SCHLUESSEL passen (gültiger Fernet-Schlüssel, nur lokal)
+DEV_TOKEN_SCHLUESSEL = "ZG9jdXRhZ28tbnVyLWxva2FsLW5pY2h0LXZlcndlbmQ="
+
+# Zoho-Berechtigungen der Web-App (Phase 3/4: alles, was Qualitago lesend braucht).
+# Ändert sich die Liste, stimmt jede Person beim nächsten Login einmal neu zu.
+ZOHO_SCOPES = ",".join([
+    "AaaServer.profile.Read",
+    "ZohoCRM.users.READ",
+    "ZohoCRM.modules.READ",
+    "ZohoCRM.coql.READ",
+    "ZohoCRM.settings.READ",
+    "ZohoProjects.portals.READ",
+    "ZohoProjects.projects.READ",
+    "ZohoProjects.tasklists.READ",
+    "ZohoProjects.tasks.READ",
+])
 
 
 class Settings(BaseSettings):
@@ -50,9 +66,7 @@ class Settings(BaseSettings):
     zoho_client_secret: SecretStr = SecretStr("")
     zoho_redirect_uri: str = "http://127.0.0.1:8000/auth/zoho/callback"
     zoho_accounts_url: str = "https://accounts.zoho.eu"
-    # Im Gerüst nur, was der Login braucht: Profil (Name, E-Mail) und der CRM-Benutzer.
-    # Die vollständige Scope-Liste der .exe kommt in Phase 3 (Plan 4.1, Punkt 2).
-    zoho_scopes: str = "AaaServer.profile.Read,ZohoCRM.users.READ"
+    zoho_scopes: str = ZOHO_SCOPES
     zoho_state_max_age_s: int = 600  # so lange darf die Anmeldung bei Zoho dauern
     http_timeout_s: int = 15
 
@@ -66,6 +80,10 @@ class Settings(BaseSettings):
     admin_panel_project_id: str = "7bd1e225-75d0-46dd-a07d-f92cbf152d9c"
     admin_panel_cache_s: int = 10  # länger verzögert jeden Entzug (Anleitung)
     admin_panel_timeout_s: int = 5
+
+    # Schlüssel für die gespeicherten Anmeldungen (web/app/verschluesselung.py), aus Infisical.
+    # Mehrere mit Komma: mit dem ersten wird verschlüsselt, alle können entschlüsseln (Wechsel).
+    token_schluessel: SecretStr = SecretStr(DEV_TOKEN_SCHLUESSEL)
 
     @property
     def datenbank_url(self) -> str:
@@ -103,6 +121,8 @@ def pruefen(cfg: Settings) -> None:
         fehler.append("DOCUTAGO_ZOHO_REDIRECT_URI (muss mit https:// beginnen)")
     if not cfg.admin_panel_aktiv:
         fehler.append("AP_ACCESS_KEY (Schlüssel für das Admin-Panel)")
+    if cfg.token_schluessel.get_secret_value() in ("", DEV_TOKEN_SCHLUESSEL):
+        fehler.append("DOCUTAGO_TOKEN_SCHLUESSEL (Schlüssel für die gespeicherten Anmeldungen)")
     if fehler:
         raise RuntimeError(
             f"In Infisical ({cfg.env}) fehlen oder sind ungültig: {', '.join(fehler)} – siehe deploy/infisical-schluessel.txt"

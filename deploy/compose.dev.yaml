@@ -15,7 +15,7 @@ name: docutago-web-dev
 
 x-app: &app
   build: { context: .., dockerfile: deploy/Dockerfile }
-  volumes: ["../web:/app/web"]
+  volumes: ["../web:/app/web", "../core:/app/core"]
 
 services:
   db:

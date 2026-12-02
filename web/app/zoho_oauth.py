@@ -3,10 +3,10 @@
 Ablauf: /auth/zoho/login → Zoho → /auth/zoho/callback mit `code` und `state`
 → Code gegen Access-Token tauschen → Profil und CRM-Benutzer lesen → Sitzung.
 
-Bewusst ohne Qt und ohne Desktop-Code, damit das Modul später nach `core/` bzw.
-`web/` umziehen kann. Im Gerüst wird kein Token gespeichert (access_type=online,
-also kein Refresh-Token); Token-Speicher, Verschlüsselung und Erneuerung kommen
-in Phase 3 (Plan 4.3).
+Seit Phase 3 mit ``access_type=offline``: Zoho gibt einen Refresh-Token heraus,
+den die Web-App verschlüsselt speichert (web/app/tokenspeicher.py). Zoho liefert
+ihn nur, wenn die Person zustimmt – beim ersten Mal von selbst, danach nur mit
+``prompt=consent`` (``zustimmung=True``), z. B. wenn sich die Berechtigungen ändern.
 """
 
 from __future__ import annotations
@@ -50,16 +50,30 @@ def state_is_valid(stored: dict | None, received: str | None, max_age_s: int) ->
 
 # ---------------------------------------------------------------- Zoho-Aufrufe
 
-def authorize_url(cfg: Settings, state: str) -> str:
+def authorize_url(cfg: Settings, state: str, *, zustimmung: bool = False) -> str:
     params = {
         "response_type": "code",
         "client_id": cfg.zoho_client_id,
         "scope": cfg.zoho_scopes,
         "redirect_uri": cfg.zoho_redirect_uri,
-        "access_type": "online",  # Gerüst: kein Refresh-Token, siehe Modultext
+        "access_type": "offline",  # mit Refresh-Token, siehe Modultext
         "state": state,
     }
+    if zustimmung:
+        params["prompt"] = "consent"
     return f"{cfg.zoho_accounts_url.rstrip('/')}/oauth/v2/auth?{urlencode(params)}"
+
+
+def revoke(cfg: Settings, refresh_token: str, http=None) -> None:
+    """Gibt einen Refresh-Token an Zoho zurück (nach Ersatz oder beim Trennen)."""
+    http = http or requests
+    response = http.post(
+        f"{cfg.zoho_accounts_url.rstrip('/')}/oauth/v2/token/revoke",
+        params={"token": refresh_token},
+        timeout=cfg.http_timeout_s,
+    )
+    if response.status_code != 200:
+        raise ZohoLoginError(f"Zoho hat den Widerruf abgelehnt (HTTP {response.status_code}).")
 
 
 def check_accounts_server(cfg: Settings, accounts_server: str | None) -> None:

@@ -11,6 +11,24 @@
   <p class="hinweis">Angemeldet mit der lokalen Test-Anmeldung.</p>
 {% endif %}
 
+{% if meldung %}<p class="meldung">{{ meldung }}</p>{% endif %}
+
+<h2>Zoho-Verbindung</h2>
+{% if user.quelle != "zoho" %}
+  <p class="hinweis">Lokale Test-Anmeldung – ohne Zoho.</p>
+{% elif zoho_gespeichert %}
+  <p>Deine Zoho-Anmeldung ist verschlüsselt gespeichert. Docutago kann damit im Hintergrund in Zoho lesen
+     (z. B. für Qualitago), so wie die .exe mit deiner Anmeldung auf dem PC.</p>
+  <form method="post" action="/system/zoho-trennen">
+    <button type="submit">Zoho-Verbindung trennen</button>
+    <span class="hinweis">Löscht die gespeicherte Anmeldung und gibt sie an Zoho zurück.</span>
+  </form>
+{% elif zoho_gespeichert is none %}
+  <p class="fehler">Der Status kann gerade nicht gelesen werden (Datenbank nicht erreichbar).</p>
+{% else %}
+  <p>Es ist keine Zoho-Anmeldung gespeichert. Bitte abmelden und erneut mit Zoho anmelden.</p>
+{% endif %}
+
 <h2>Deine Rechte</h2>
 {% if panel_aktiv %}
   <p class="hinweis">Aus dem Admin-Panel – Änderungen dort wirken hier nach spätestens 10 Sekunden.</p>
