@@ -1,4 +1,4 @@
-# Nur requirements.txt, web/ und deploy/mit-infisical.sh werden ins Image kopiert
+# Nur requirements.txt, core/, web/ und deploy/mit-infisical.sh werden ins Image kopiert
 infisical-zugang
 .env
 .env.*
@@ -14,3 +14,4 @@ werkzeuge
 .pytest_cache
 .ruff_cache
 web/tests
+core/tests

@@ -1,5 +1,6 @@
 # Zusätzlich für Entwicklung und Tests (nicht im Docker-Image)
 -r requirements.txt
-pytest==8.3.4
-httpx==0.28.1
-ruff==0.8.4
+pytest==9.2.0
+# Für den TestClient von Starlette (ersetzt httpx, das dort als veraltet gilt)
+httpx2==2.17.0
+ruff==0.17.6
