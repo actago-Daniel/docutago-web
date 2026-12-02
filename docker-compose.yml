@@ -62,7 +62,7 @@ services:
   worker:
     <<: *app
     container_name: docutago-web-worker
-    command: rq worker schnell --url redis://redis:6379/0
+    command: python -m web.app.worker
 
   db:
     # postgres:16 mit Kennwort aus Infisical (POSTGRES_PASSWORD im Ordner /)

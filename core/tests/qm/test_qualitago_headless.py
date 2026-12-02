@@ -227,6 +227,19 @@ class LoadWithDracoonClientTests(unittest.TestCase):
         dracoon_klasse.assert_not_called()
         self.assertIs(reader_klasse.call_args.kwargs["dracoon_client"], eigener_client)
 
+    def test_without_dracoon_the_reader_gets_no_client(self):
+        """Docutago Web: ohne DRACOON-Anmeldung kein Client mit leerem Token."""
+        reader = mock.Mock()
+        reader.load_active_contract_portfolio.return_value = build_snapshot()
+        session = ZohoTokenSession("rt", client_id="i", client_secret="s", access_token="a", obtained_at=9e12, clock=lambda: 9e12)
+        with mock.patch.object(headless_load, "QualitagoZohoReader", return_value=reader) as reader_klasse, \
+                mock.patch.object(headless_load, "ZohoProjectsReader"), \
+                mock.patch.object(headless_load, "DracoonClient") as dracoon_klasse, \
+                mock.patch.object(headless_load, "load_advisor_directory", return_value=({}, {})):
+            load_published_snapshot(session, business_date=date(2026, 12, 2), created_by="test")
+        dracoon_klasse.assert_not_called()
+        self.assertIsNone(reader_klasse.call_args.kwargs["dracoon_client"])
+
 
 class FakeRoom:
     """DRACOON-Raum im Speicher: upload_file/download_file/find_child."""

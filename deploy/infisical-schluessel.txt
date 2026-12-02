@@ -17,6 +17,8 @@
 /        DOCUTAGO_TOKEN_SCHLUESSEL    staging,prod      pflicht   Schlüssel für die gespeicherten Anmeldungen (Fernet), je Umgebung eigener Wert; erzeugen: .venv\Scripts\python.exe -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
 /        AP_ACCESS_KEY                staging,prod      pflicht   Schlüssel für das Admin-Panel (Reiter Schnittstelle im Projekt Docutago), je Umgebung ein eigener
 /        DOCUTAGO_ZOHO_REDIRECT_URI   dev,staging,prod  pflicht   dev http://127.0.0.1:8000/auth/zoho/callback · staging https://docutago-test.actago.info/auth/zoho/callback · prod https://docutago.actago.info/auth/zoho/callback
+/        DOCUTAGO_QUALITAGO_AUTOLAUF       prod  optional  Qualitago-Tagesstand täglich automatisch laden: E-Mail der Person, deren gespeicherte Zoho-Anmeldung dafür genutzt wird (muss sich einmal in dieser Umgebung mit Zoho angemeldet haben); leer = aus
+/        DOCUTAGO_QUALITAGO_AUTOLAUF_ZEIT  prod  optional  Uhrzeit dafür, HH:MM (Standard 07:00)
 /server  APP_DOMAIN                   prod              optional  Adresse Live (Standard docutago.actago.info)
 /server  APP_DOMAIN_TEST              prod              optional  Adresse Test (Standard docutago-test.actago.info)
 /server  BIND_IP                      prod              optional  IP des internen Netzes, auf der Caddy lauscht (leer = alle)

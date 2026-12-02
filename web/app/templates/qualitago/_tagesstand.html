@@ -1,0 +1,61 @@
+{#- Tagesstand: aktueller Stand + Ladevorgang. Wird alle 2 s neu geholt, solange geladen wird. -#}
+{%- from "_symbole.html" import symbol -%}
+<div id="tagesstand" class="tagesstand"
+     {%- if lauf and lauf.laeuft %} hx-get="/qualitago/tagesstand" hx-trigger="every 2s" hx-swap="outerHTML"{% endif %}>
+
+  {% if meldung %}<p class="meldung warn" role="status">{{ meldung }}</p>{% endif %}
+
+  <section class="karte">
+    <h2>Aktueller Stand</h2>
+    {% if info %}
+    <dl class="werte">
+      <dt>Stichtag</dt><dd><strong>{{ info.stichtag.strftime('%d.%m.%Y') }}</strong></dd>
+      <dt>Geladen</dt><dd>{{ info_erstellt }} von {{ info.erstellt_von }}</dd>
+      <dt>Verkaufsprojekte</dt><dd>{{ info.verkaufsprojekte }}</dd>
+      <dt>Kunden</dt><dd>{{ info.kunden }}</dd>
+      <dt>DRACOON</dt><dd>{% if info.mit_dracoon %}geprüft{% else %}{{ ohne_dracoon }}{% endif %}</dd>
+      <dt>Größe</dt><dd>{{ info_groesse }}</dd>
+    </dl>
+    {% else %}
+    <p class="hinweis">Im Web wurde noch kein Tagesstand geladen. Bis dahin nutzt du den Tagesstand wie gewohnt in der Docutago-.exe.</p>
+    {% endif %}
+  </section>
+
+  <section class="karte">
+    <h2>Neu laden</h2>
+    {% if lauf and lauf.laeuft %}
+      <div class="balken" role="progressbar" aria-valuenow="{{ lauf.prozent }}" aria-valuemin="0" aria-valuemax="100">
+        <div style="width: {{ lauf.prozent }}%"></div></div>
+      <p class="lauf-text"><strong>{{ lauf.prozent }} %</strong> · {{ lauf.text or "läuft …" }}</p>
+      <p class="hinweis">{% if lauf.automatisch %}Automatisch gestartet {{ lauf_gestartet }} (Zoho-Anmeldung von
+        {{ lauf.gestartet_von }}).{% else %}Gestartet {{ lauf_gestartet }} von {{ lauf.gestartet_von }}.{% endif %}</p>
+      {% if lauf.abbruch_angefordert %}
+        <p class="hinweis">Abbruch angefordert – der Lauf hört an der nächsten Stelle auf.</p>
+      {% elif darf_laden %}
+        <button type="button" class="knopf" hx-post="/qualitago/tagesstand/abbrechen" hx-target="#tagesstand"
+                hx-swap="outerHTML">Abbrechen</button>
+      {% endif %}
+    {% else %}
+      {% if lauf and lauf.art %}
+        <p class="ergebnis {{ 'ok' if lauf.art == OK else ('warn' if lauf.art == ABGEBROCHEN else 'fehler') }}" role="status">
+          {{ lauf.ergebnis }}<br><span class="hinweis">Letzter Lauf: {{ lauf_gestartet }}{% if lauf.automatisch %}, automatisch
+          (Zoho-Anmeldung von {{ lauf.gestartet_von }}){% else %} von {{ lauf.gestartet_von }}{% endif %}</span></p>
+      {% endif %}
+      {% if not darf_laden %}
+        <p class="hinweis">Zum Laden brauchst du im Admin-Panel bei „Qualitago“ mindestens „bearbeiten“.</p>
+      {% elif not zoho_verbunden %}
+        <p class="hinweis">Für das Laden braucht die Web-App deine Zoho-Anmeldung. Melde dich ab und wieder mit Zoho an
+          (siehe Systemprüfung).</p>
+      {% else %}
+        <button type="button" class="knopf primaer" hx-post="/qualitago/tagesstand/laden" hx-target="#tagesstand"
+                hx-swap="outerHTML" hx-disabled-elt="this">Tagesstand jetzt laden</button>
+        <p class="hinweis">Gelesen wird mit deiner Zoho-Anmeldung, also mit deinen Rechten im CRM. Nichts wird ins CRM
+          geschrieben. DRACOON folgt, sobald die Web-App sich dort anmelden kann.</p>
+      {% endif %}
+    {% endif %}
+    {% if autolauf %}
+      <p class="hinweis autolauf">{{ symbol('tagesstand', 15) }} Automatisch: {{ autolauf.text }}
+        (fällt aus, wenn es für den Tag schon einen Stand gibt).</p>
+    {% endif %}
+  </section>
+</div>

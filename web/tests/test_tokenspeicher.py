@@ -241,7 +241,7 @@ def test_zoho_client_aus_dem_kern_arbeitet_mit_dem_tokenstore(cfg, uhr):
 
 
 def test_migrationen_laufen_genau_einmal(pg_url):
-    assert datenbank.migrieren(pg_url) == ["0001_oauth_tokens.sql"]
+    assert datenbank.migrieren(pg_url) == ["0001_oauth_tokens.sql", "0002_qualitago_tagesstand.sql"]
     assert datenbank.migrieren(pg_url) == []
 
 
@@ -305,8 +305,10 @@ def test_web_app_legt_beim_start_die_tabelle_an(pg_url, monkeypatch):
     with TestClient(app):  # startet den Lebenszyklus der App (Migrationen)
         pass
     with psycopg.connect(pg_url) as conn:
-        assert conn.execute("SELECT count(*) FROM schema_migrationen").fetchone()[0] == 1
+        assert conn.execute("SELECT count(*) FROM schema_migrationen").fetchone()[0] == len(
+            datenbank.migrationen_auflisten())
         conn.execute("SELECT 1 FROM oauth_tokens LIMIT 1")
+        conn.execute("SELECT 1 FROM qualitago_tagesstand LIMIT 1")
 
 
 def test_lokal_startet_die_app_auch_ohne_datenbank(monkeypatch):

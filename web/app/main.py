@@ -27,11 +27,9 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 import psycopg
-import redis
 from fastapi import FastAPI, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
-from rq import Queue
 from rq.exceptions import NoSuchJobError
 from rq.job import Job
 from starlette.middleware.sessions import SessionMiddleware
@@ -39,6 +37,7 @@ from starlette.middleware.sessions import SessionMiddleware
 from . import datenbank, module, qualitago, rechte, tokenspeicher, zoho_oauth
 from .gemeinsam import KeinZugriff, current_user, pruefe_recht, recht_fehlt_text, seite, templates
 from .jobs import demo_job
+from .hintergrund import queue_fast, redis_conn
 from .settings import settings
 
 LOGGER = logging.getLogger("docutago.web")
@@ -73,8 +72,7 @@ app.add_middleware(
 
 app.mount("/static", StaticFiles(directory=str(Path(__file__).parent / "static")), name="static")  # htmx liegt lokal, kein CDN
 app.include_router(qualitago.router)
-redis_conn = redis.Redis.from_url(settings.redis_url, socket_connect_timeout=3, socket_timeout=5)
-queue_fast = Queue("schnell", connection=redis_conn)
+# Warteschlangen und redis-Verbindung: hintergrund.py (auch für die Module)
 
 # ---------------------------------------------------------------- Rechte
 

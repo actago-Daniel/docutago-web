@@ -59,7 +59,7 @@ services:
   worker-test:
     <<: *app
     container_name: docutago-web-test-worker
-    command: rq worker schnell --url redis://redis-test:6379/0
+    command: python -m web.app.worker
 
   db-test:
     build: { context: ., dockerfile: deploy/Dockerfile.db }

@@ -17,3 +17,16 @@ def demo_job(seconds: int = 10) -> str:
             job.meta["text"] = f"Schritt {step} von {seconds}"
             job.save_meta()
     return f"Test-Job nach {seconds} Sekunden fertig."
+
+
+def qualitago_tagesstand_laden(email: str) -> str:
+    """Qualitago-Tagesstand mit der Zoho-Anmeldung von ``email`` laden (Warteschlange „lang“)."""
+    from . import tagesstand
+    from .hintergrund import JobRueckmeldung
+    from .settings import settings
+
+    rueckmeldung = JobRueckmeldung()
+    try:
+        return tagesstand.laden_und_speichern(email, settings, rueckmeldung)
+    finally:
+        rueckmeldung.freigeben()

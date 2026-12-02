@@ -4,7 +4,8 @@ Docutago Web: aus der .exe übernommen (services/qm/headless_load.py, 6.6.8). Ge
 (siehe core/HERKUNFT.md): kein fest eingebauter Zoho-Client als Standard –
 ``ZohoTokenSession`` braucht Client-ID und Secret ausdrücklich (aus Infisical);
 ``load_published_snapshot`` nimmt wahlweise einen fertigen DRACOON-Client
-(``dracoon_client``, z. B. ``DracoonSitzungsClient``) statt eines Tokens.
+(``dracoon_client``, z. B. ``DracoonSitzungsClient``) statt eines Tokens; ohne beides
+läuft es ohne DRACOON (my.actago-Regeln „nicht geprüft“).
 
 Der Ladecode erwartet ein „Parent“-Objekt mit Zoho-Token (bisher das
 Hauptfenster). ``ZohoTokenSession`` übernimmt diese Rolle ohne Qt und erneuert
@@ -133,7 +134,14 @@ def load_published_snapshot(
 
     crm = ZohoCRM(session.get_zoho_grant)
     projects_reader = ZohoProjectsReader(session.get_zoho_grant)
-    dracoon = dracoon_client or DracoonClient(MYACTAGO_BASE_URL, dracoon_token)
+    if dracoon_client is not None:
+        dracoon = dracoon_client
+    elif dracoon_token:
+        dracoon = DracoonClient(MYACTAGO_BASE_URL, dracoon_token)
+    else:
+        # Docutago Web: ohne DRACOON-Anmeldung kein leerer Client – der Leser meldet
+        # die my.actago-Regeln dann als „Keine DRACOON-Anmeldung; … nicht geprüft“.
+        dracoon = None
     reader = QualitagoZohoReader(crm, session, projects_reader, dracoon_client=dracoon)
     snapshot = reader.load_active_contract_portfolio(
         today=business_date,

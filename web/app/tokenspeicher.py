@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import logging
 import threading
+import time
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, replace
@@ -252,6 +253,39 @@ class ZohoTokenDb:
             ))
             LOGGER.info("Zoho-Access-Token für %s erneuert", self.email)
             return access
+
+
+class KurzzeitTokens:
+    """Hält das Access-Token eine Minute im Arbeitsspeicher (für lange Läufe im Worker).
+
+    Der Zoho-Ladecode fragt bei jeder Anfrage nach dem Token – aus mehreren Threads und
+    tausendfach je Lauf. Ohne Zwischenspeicher wäre das jedes Mal eine Datenbankabfrage.
+    Ein Token aus ``ZohoTokenDb`` gilt noch mindestens ``RESERVE`` (5 min), eine Minute
+    Halten ist also sicher. ``erneuern`` (nach 401) geht immer durch.
+    """
+
+    HALTEN_S = 60.0
+
+    def __init__(self, tokens, *, uhr: Callable[[], float] | None = None):
+        self._tokens = tokens
+        self._uhr = uhr or time.monotonic
+        self._lock = threading.Lock()
+        self._werte: dict[str, tuple[str, float]] = {}
+
+    def access_token(self, dienst: str) -> str:
+        with self._lock:
+            wert = self._werte.get(dienst)
+            if wert is not None and self._uhr() - wert[1] < self.HALTEN_S:
+                return wert[0]
+            token = self._tokens.access_token(dienst)
+            self._werte[dienst] = (token, self._uhr())
+            return token
+
+    def erneuern(self, dienst: str) -> str:
+        with self._lock:
+            token = self._tokens.erneuern(dienst)
+            self._werte[dienst] = (token, self._uhr())
+            return token
 
 
 # ---------------------------------------------------------------- Login, Startseite, /system
