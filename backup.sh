@@ -77,7 +77,7 @@ sichern() {
     echo "   $db_datei ($(du -h "$db_datei" | cut -f1))"
 
     melde "Konfiguration sichern (infisical-zugang, Zertifikat)"
-    certdir="${CERT_DIR:-.}"
+    certdir="${CERT_DIR:-./zertifikat}"
     dateien=(infisical-zugang)
     for d in "$certdir/fullchain.pem" "$certdir/privkey.pem"; do [ -r "$d" ] && dateien+=("$d"); done
     konfig_datei="$(tar czf - "${dateien[@]}" 2>/dev/null | verschluesseln "$ZIEL/konfig-$stempel.tar.gz")"

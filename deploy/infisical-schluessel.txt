@@ -19,7 +19,10 @@
 /server  APP_DOMAIN                   prod              optional  Adresse Live (Standard docutago.actago.info)
 /server  APP_DOMAIN_TEST              prod              optional  Adresse Test (Standard docutago-test.actago.info)
 /server  BIND_IP                      prod              optional  IP des internen Netzes, auf der Caddy lauscht (leer = alle)
-/server  CERT_DIR                     prod              optional  Ordner mit fullchain.pem und privkey.pem (leer = Projektordner)
+/server  TLS_MODUS                     prod              optional  hetzner (Standard: Let's Encrypt über Hetzner-DNS, erneuert sich selbst) oder dateien
+/server  HETZNER_API_TOKEN            prod              pflicht*  *bei TLS_MODUS=hetzner: Hetzner Console → Projekt mit Zone actago.info → Sicherheit → API-Tokens, Lesen & Schreiben
+/server  ACME_EMAIL                   prod              pflicht*  *bei TLS_MODUS=hetzner: Kontaktadresse für Let's Encrypt (z. B. it@actago.de)
+/server  CERT_DIR                     prod              optional  nur TLS_MODUS=dateien: Ordner mit fullchain.pem und privkey.pem (Standard ./zertifikat)
 /server  BACKUP_EMPFAENGER            prod              optional  Öffentlicher age-Schlüssel für die Sicherung (./backup.sh --schluessel-erzeugen zeigt ihn an)
 /server  BACKUP_TAGE                  prod              optional  Aufbewahrung auf dem Server in Tagen (Standard 30)
 /server  BACKUP_EXTERN                prod              optional  Zweite Ablage: eingehängter Ordner oder benutzer@host:/pfad (P0-08)

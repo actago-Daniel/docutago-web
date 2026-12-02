@@ -193,9 +193,10 @@ git clone -b test git@github-docutago-web:actago-Daniel/docutago-web.git /opt/do
 **4. Von der Systemadministration**
 
 - Interner DNS: `docutago.actago.info` und `docutago-test.actago.info` auf die Server-IP
-- Zertifikat für **beide** Namen (oder `*.actago.info`): `fullchain.pem` (mit
-  Zwischenzertifikaten) und `privkey.pem` (ohne Kennwort) nach `/opt/docutago-web/`,
-  danach `chmod 600 /opt/docutago-web/privkey.pem`
+- Zertifikat: kommt automatisch von **Let's Encrypt** über die DNS-Zone bei Hetzner
+  (siehe „Zertifikat“). Dafür ein API-Token in der Hetzner Console anlegen (Projekt mit der
+  Zone `actago.info` → Sicherheit → API-Tokens → „Lesen & Schreiben“) und in Infisical
+  `prod`, Ordner `/server`, als `HETZNER_API_TOKEN` eintragen, dazu `ACME_EMAIL`
 - Zugriff nur intern bzw. über VPN (E11), kein Port-Forwarding
 
 **5. Zoho-Clients** (api-console.zoho.eu, „Server-based Applications“) mit diesen Redirect-URIs,
@@ -210,7 +211,7 @@ Client ID und Secret in Infisical eintragen (siehe „Infisical einrichten“):
 cd /opt/docutago-web
 bash install-linux.sh        # legt infisical-zugang an (Rechte 600) und hört auf
 nano infisical-zugang        # Adresse, Projekt-ID, Client ID/Secret der Machine Identity prod
-bash install-linux.sh        # prüft Infisical und Zertifikat, baut, startet, wartet auf /health
+bash install-linux.sh        # prüft Infisical und Hetzner, baut, startet, wartet auf /health und Zertifikat
 ```
 
 **7. Test einrichten** (braucht die laufende Live-Installation, deren Caddy auch den Test bedient)
@@ -240,9 +241,30 @@ einmal `ssh benutzer@ip` aufrufen (Fingerabdruck bestätigen). Ab jetzt läuft a
 
 Prüfen: `https://docutago.actago.info/health` → `{"datenbank":true,"redis":true}`
 
+## Zertifikat
+
+Caddy holt das Zertifikat für `docutago.actago.info` und `docutago-test.actago.info` selbst bei
+Let's Encrypt und erneuert es rund 30 Tage vor Ablauf automatisch. Weil der Server von außen
+nicht erreichbar ist, läuft der Nachweis über DNS (DNS-01): Caddy legt kurz einen
+`_acme-challenge`-TXT-Eintrag in der Zone bei Hetzner an und löscht ihn danach wieder.
+Den passenden Caddy baut `deploy/Dockerfile.caddy` (mit dem Baustein `caddy-dns/hetzner/v2`).
+
+| Wert (Infisical `prod`, `/server`) | Bedeutung |
+|---|---|
+| `TLS_MODUS` | `hetzner` (Standard) oder `dateien` |
+| `HETZNER_API_TOKEN` | Token aus der Hetzner Console (nicht aus der alten DNS-Console, die gibt es seit Mai 2026 nicht mehr) |
+| `ACME_EMAIL` | Kontaktadresse für Let's Encrypt |
+| `CERT_DIR` | nur bei `dateien`: Ordner mit `fullchain.pem` und `privkey.pem` (Standard `./zertifikat`) |
+
+Prüfen: `docker logs docutago-web-proxy 2>&1 | grep -i certificate`
+
+Ausgehend braucht der Server https zu `api.hetzner.cloud` und `acme-v02.api.letsencrypt.org`.
+Die Namen sind danach im öffentlichen Zertifikatsverzeichnis (crt.sh) sichtbar; die Anwendung
+selbst bleibt nur intern erreichbar.
+
 ## Sicherung
 
-`backup.sh` sichert die Live-Datenbank (`pg_dump`) sowie `infisical-zugang` und das Zertifikat
+`backup.sh` sichert die Live-Datenbank (`pg_dump`) sowie `infisical-zugang` und ggf. die Zertifikatsdateien
 nach `sicherungen/`, verschlüsselt mit **age**: In Infisical steht nur der öffentliche Schlüssel
 (`BACKUP_EMPFAENGER`), der private liegt nur im Passwort-Tresor. Die übrigen Werte liegen in
 Infisical und werden dort gesichert (beim Betreiber von Infisical klären, Plan 13.3).
@@ -347,7 +369,8 @@ sobald es `web/app/<modul>/` gibt.
 | `deploy/compose.dev.yaml` | lokal: db, redis, web, worker; Ports nur auf 127.0.0.1 |
 | `docker-compose.yml` | Server Live: web, worker, db, redis, Caddy |
 | `docker-compose.test.yml` | Server Test: web, worker, db, redis (ohne Caddy) |
-| `Caddyfile` | https für Live und Test mit dem Zertifikat der Systemadministration |
+| `Caddyfile` | https für Live und Test, Zertifikat von Let's Encrypt über Hetzner-DNS (oder Dateien) |
+| `deploy/Dockerfile.caddy` | Caddy mit dem Hetzner-DNS-Baustein |
 | `deploy.sh` | auf dem Server: Stand aus GitHub holen, bauen, auf /health warten (`--neu-starten` nach Änderungen in Infisical) |
 | `install-linux.sh` | auf dem Server: erstes Einrichten von Live bzw. Test |
 | `backup.sh` | auf dem Server: Sicherung der Live-Datenbank (age-verschlüsselt) |

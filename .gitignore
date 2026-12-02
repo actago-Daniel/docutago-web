@@ -3,6 +3,8 @@ infisical-zugang
 .env
 .env.*
 *.pem
+zertifikat/
+letsencrypt/
 sicherungen/
 # alte Vorlagen aus der Zeit vor Infisical (bitte löschen, falls noch vorhanden)
 env-server.example

@@ -13,8 +13,8 @@
 #    docutago-web-worker   Hintergrundjobs (RQ)
 #    docutago-web-db       PostgreSQL – Daten im Volume docutago-web_pgdata
 #    docutago-web-redis    Warteschlange für die Jobs (keine Daten, die bleiben müssen)
-#    docutago-web-proxy    Caddy: https mit dem Zertifikat der Systemadministration,
-#                          bedient auch die Testumgebung (APP_DOMAIN_TEST)
+#    docutago-web-proxy    Caddy: https, Zertifikat von Let's Encrypt über Hetzner-DNS
+#                          (erneuert sich selbst), bedient auch die Testumgebung
 #
 #  Aufruf im Ordner /opt/docutago-web:
 #      bash install-linux.sh              erstes Einrichten
@@ -92,13 +92,24 @@ services:
       retries: 10
 
   caddy:
-    image: caddy:2-alpine
+    # Caddy (deploy/Dockerfile.caddy): TLS_MODUS=hetzner holt und erneuert das Zertifikat
+    # selbst über Hetzner-DNS, TLS_MODUS=dateien liest fullchain.pem/privkey.pem aus ./zertifikat
+    build:
+      context: .
+      dockerfile: deploy/Dockerfile.caddy
+      args:
+        TLS_MODUS: ${TLS_MODUS:-hetzner}
+    image: docutago-web-caddy:live
     container_name: docutago-web-proxy
     restart: unless-stopped
     environment:
       TZ: Europe/Berlin
+      # aus Infisical prod, Ordner /server (deploy.sh / install-linux.sh holen sie)
       APP_DOMAIN: ${APP_DOMAIN:-docutago.actago.info}
       APP_DOMAIN_TEST: ${APP_DOMAIN_TEST:-docutago-test.actago.info}
+      TLS_MODUS: ${TLS_MODUS:-hetzner}
+      ACME_EMAIL: ${ACME_EMAIL:-}
+      HETZNER_API_TOKEN: ${HETZNER_API_TOKEN:-}
     # BIND_IP auf die IP des internen Netzes setzen, damit nicht auf allen
     # Schnittstellen gelauscht wird. Leer = alle.
     ports:
@@ -106,19 +117,10 @@ services:
       - "${BIND_IP:-0.0.0.0}:443:443"
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
-      - caddy_data:/data
+      - caddy_data:/data          # Zertifikate und ACME-Konto (Let's Encrypt) – nicht löschen
       - caddy_config:/config
-      # Zertifikat der Systemadministration (fullchain.pem + privkey.pem) im
-      # Projektordner oder in CERT_DIR (Infisical /server), nur lesend eingebunden.
-      # Nach dem Austausch: docker compose restart caddy
-      - type: bind
-        source: ${CERT_DIR:-.}/fullchain.pem
-        target: /etc/caddy/zertifikat/fullchain.pem
-        read_only: true
-      - type: bind
-        source: ${CERT_DIR:-.}/privkey.pem
-        target: /etc/caddy/zertifikat/privkey.pem
-        read_only: true
+      # nur für TLS_MODUS=dateien: fullchain.pem + privkey.pem
+      - ${CERT_DIR:-./zertifikat}:/etc/caddy/zertifikat:ro
     depends_on:
       - web
 

@@ -95,7 +95,7 @@ BETRIEB_DATEIEN = {"docker-compose.yml", "docker-compose.test.yml", "Caddyfile",
                    ".gitignore"}
 
 AUSSCHLUSS_ORDNER = {".git", ".venv", "venv", "__pycache__", ".idea", ".vscode", "sicherungen",
-                     ".pytest_cache", ".ruff_cache", "node_modules", "static"}
+                     ".pytest_cache", ".ruff_cache", "node_modules", "static", "zertifikat", "letsencrypt"}
 AUSSCHLUSS_DATEIEN = {".env", ".env.test", ".env.lokal"}
 AUSSCHLUSS_ENDUNGEN = {".pyc", ".pyo", ".db", ".log", ".gz", ".zip", ".tar", ".pem", ".key", ".crt",
                        ".png", ".jpg", ".jpeg", ".gif", ".ico", ".pdf", ".docx", ".xlsx", ".pptx"}

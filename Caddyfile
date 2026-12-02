@@ -2,29 +2,45 @@
 #
 # Betrieb NUR im internen Netz bzw. über VPN, nicht öffentlich erreichbar.
 #
-# ZERTIFIKAT: kommt von der Systemadministration –
-#   fullchain.pem  (Serverzertifikat + Zwischenzertifikate)
-#   privkey.pem    (privater Schlüssel, ohne Kennwort)
-# Beide liegen auf dem Server im Projektordner /opt/docutago-web (oder in
-# CERT_DIR aus der .env). docker-compose.yml bindet sie schreibgeschützt nach
-# /etc/caddy/zertifikat/ ein. Caddy holt und erneuert selbst KEIN Zertifikat.
-# Erneuerung: neue Dateien ablegen, dann  docker compose restart caddy
+# ZERTIFIKAT – zwei Wege, Auswahl mit TLS_MODUS (Infisical prod, Ordner /server):
 #
-# Das Zertifikat muss auf beide Namen lauten (APP_DOMAIN und APP_DOMAIN_TEST)
-# oder ein Platzhalterzertifikat *.actago.info sein. install-linux.sh prüft das.
-# Die Namen stehen in der .env, hier muss nichts geändert werden.
+#   hetzner (Standard)  Caddy holt das Zertifikat selbst bei Let's Encrypt und
+#                       erneuert es automatisch. Geprüft wird über einen kurzen
+#                       TXT-Eintrag im öffentlichen DNS von actago.info, den Caddy
+#                       über die Hetzner Cloud DNS API setzt und wieder löscht.
+#                       Braucht in Infisical /server: HETZNER_API_TOKEN, ACME_EMAIL.
+#                       Zertifikate und ACME-Konto liegen im Volume caddy_data.
+#
+#   dateien             Zertifikat von der Systemadministration: fullchain.pem und
+#                       privkey.pem im Ordner CERT_DIR (Standard ./zertifikat).
+#                       Erneuerung von Hand: Dateien tauschen, docker compose restart caddy
+#
+# Die Namen (APP_DOMAIN, APP_DOMAIN_TEST) stehen in Infisical, hier muss nichts geändert werden.
+# Gestartet wird immer über deploy.sh bzw. install-linux.sh – die holen die Werte aus Infisical.
 {
-	# keine automatische Zertifikatsanfrage, keine automatische Umleitung
-	auto_https off
+	email {$ACME_EMAIL:admin@actago.de}
 }
 
-# ---------------------------------------------------------------------------
-# Live
-{$APP_DOMAIN:docutago.actago.info} {
+# --- Zertifikat über Hetzner-DNS (Let's Encrypt, erneuert sich selbst) ------
+(tls_hetzner) {
+	tls {
+		dns hetzner {env.HETZNER_API_TOKEN}
+		# Intern gibt es eine eigene Zone für actago.info (Einträge auf 192.168.0.50).
+		# Die Sichtbarkeitsprüfung gegen das interne DNS würde den TXT-Eintrag nie
+		# sehen – deshalb nicht prüfen, sondern nur warten. Let's Encrypt fragt das
+		# öffentliche DNS.
+		propagation_timeout -1
+		propagation_delay 60s
+	}
+}
+
+# --- Zertifikat aus Dateien (Systemadministration) ---------------------------
+(tls_dateien) {
 	tls /etc/caddy/zertifikat/fullchain.pem /etc/caddy/zertifikat/privkey.pem
+}
 
+(sicherheit) {
 	encode zstd gzip
-
 	header {
 		Strict-Transport-Security "max-age=31536000"
 		X-Content-Type-Options "nosniff"
@@ -32,14 +48,18 @@
 		Referrer-Policy "same-origin"
 		-Server
 	}
-
 	# Uploads (Vorlagen, Dokumente) – Obergrenze je Anfrage
 	request_body {
 		max_size 50MB
 	}
+}
 
+# ---------------------------------------------------------------------------
+# Live
+{$APP_DOMAIN:docutago.actago.info} {
+	import tls_{$TLS_MODUS:hetzner}
+	import sicherheit
 	reverse_proxy web:8000
-
 	log {
 		output file /data/zugriff.log {
 			roll_size 10mb
@@ -48,34 +68,15 @@
 	}
 }
 
-http://{$APP_DOMAIN:docutago.actago.info} {
-	redir https://{host}{uri} permanent
-}
-
 # ---------------------------------------------------------------------------
 # Testumgebung: Container „docutago-web-test“ aus docker-compose.test.yml im
 # Ordner /opt/docutago-web-test. Läuft der Test nicht, antwortet nur diese
 # Adresse mit Fehler 502 – Live ist davon nicht betroffen.
 {$APP_DOMAIN_TEST:docutago-test.actago.info} {
-	tls /etc/caddy/zertifikat/fullchain.pem /etc/caddy/zertifikat/privkey.pem
-
-	encode zstd gzip
-
-	header {
-		Strict-Transport-Security "max-age=31536000"
-		X-Content-Type-Options "nosniff"
-		X-Frame-Options "DENY"
-		Referrer-Policy "same-origin"
-		X-Robots-Tag "noindex, nofollow"
-		-Server
-	}
-
-	request_body {
-		max_size 50MB
-	}
-
+	import tls_{$TLS_MODUS:hetzner}
+	import sicherheit
+	header X-Robots-Tag "noindex, nofollow"
 	reverse_proxy docutago-web-test:8000
-
 	log {
 		output file /data/zugriff-test.log {
 			roll_size 10mb
@@ -84,14 +85,4 @@ http://{$APP_DOMAIN:docutago.actago.info} {
 	}
 }
 
-http://{$APP_DOMAIN_TEST:docutago-test.actago.info} {
-	redir https://{host}{uri} permanent
-}
-
-# ---------------------------------------------------------------------------
-# Notlösung ohne Zertifikat der Systemadministration: in beiden Blöcken die
-# tls-Zeile ersetzen durch
-#     tls internal
-# und in docker-compose.yml die beiden Einträge fullchain.pem/privkey.pem
-# auskommentieren. Dann warnt der Browser, bis das Stammzertifikat aus dem
-# Volume caddy_data (/data/caddy/pki/authorities/local/root.crt) verteilt ist.
+# http wird von Caddy automatisch auf https umgeleitet.

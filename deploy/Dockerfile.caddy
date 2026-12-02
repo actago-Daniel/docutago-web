@@ -1,0 +1,17 @@
+# Caddy für Docutago Web. Welche Variante gebaut wird, steuert TLS_MODUS
+# (Infisical prod /server, Standard hetzner):
+#   dateien → normales caddy:2-alpine, Zertifikat liegt als Datei in ./zertifikat
+#   hetzner → Caddy mit dem Baustein caddy-dns/hetzner/v2, holt das Zertifikat selbst
+# BuildKit baut nur die Stufe, die gebraucht wird – bei „dateien“ wird nichts kompiliert.
+ARG TLS_MODUS=hetzner
+
+FROM caddy:2-builder AS caddy-hetzner
+RUN xcaddy build --with github.com/caddy-dns/hetzner/v2 --output /usr/bin/caddy-neu
+
+FROM caddy:2-alpine AS caddy-dateien
+RUN cp /usr/bin/caddy /usr/bin/caddy-neu
+
+FROM caddy-${TLS_MODUS} AS quelle
+
+FROM caddy:2-alpine
+COPY --from=quelle /usr/bin/caddy-neu /usr/bin/caddy

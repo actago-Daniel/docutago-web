@@ -129,45 +129,78 @@ if [ "$UMGEBUNG" = "live" ]; then
     server_werte_laden
     domain="${APP_DOMAIN:-docutago.actago.info}"
     domain_test="${APP_DOMAIN_TEST:-docutago-test.actago.info}"
-    certdir="${CERT_DIR:-.}"
-    fc="$certdir/fullchain.pem"; pk="$certdir/privkey.pem"
-    for datei in "$fc" "$pk"; do
-        if [ ! -f "$datei" ]; then
-            rot "Zertifikatsdatei fehlt: $datei"
-            echo "  fullchain.pem und privkey.pem von der Systemadministration in"
-            echo "  $(cd "$certdir" 2>/dev/null && pwd || echo "$certdir") ablegen (oder CERT_DIR in Infisical /server setzen)"
-            echo "  und dieses Skript erneut starten."
+    TLS_MODUS="${TLS_MODUS:-hetzner}"
+    if [ "$TLS_MODUS" = "hetzner" ]; then
+        blau "Zertifikat: Let's Encrypt über Hetzner-DNS (erneuert sich selbst)"
+        fehlt=""
+        [ -n "${HETZNER_API_TOKEN:-}" ] || fehlt="$fehlt HETZNER_API_TOKEN"
+        [ -n "${ACME_EMAIL:-}" ] || fehlt="$fehlt ACME_EMAIL"
+        if [ -n "$fehlt" ]; then
+            rot "In Infisical (prod, Ordner /server) fehlen:$fehlt"
+            echo "  HETZNER_API_TOKEN: Hetzner Console → Projekt mit der DNS-Zone actago.info →"
+            echo "                     Sicherheit → API-Tokens → Token erzeugen, Rechte „Lesen & Schreiben“"
+            echo "  ACME_EMAIL:        Adresse für Hinweise von Let's Encrypt (z. B. it@actago.de)"
             exit 1
         fi
-    done
-    if ! command -v openssl >/dev/null 2>&1; then
-        echo "  Hinweis: openssl fehlt – das Zertifikat wird nicht geprüft."
-    elif [ ! -r "$pk" ]; then
-        echo "  Hinweis: privkey.pem ist für $(id -un) nicht lesbar – Prüfung übersprungen."
+        zone="${domain#*.}"   # docutago.actago.info → actago.info
+        antwort="$(curl -sS -m 15 -H "Authorization: Bearer $HETZNER_API_TOKEN" \
+            "https://api.hetzner.cloud/v1/zones?name=$zone" -w '\n%{http_code}' 2>&1 || true)"
+        code="$(printf '%s\n' "$antwort" | tail -n 1)"
+        if [ "$code" != "200" ]; then
+            rot "Hetzner-API antwortet nicht mit 200 (HTTP $code)."
+            echo "  401: Token falsch oder aus der alten DNS-Console (dort erzeugte Tokens gehen nicht mehr)."
+            echo "  000: Der Server erreicht api.hetzner.cloud nicht (Firewall/Proxy)."
+            exit 1
+        fi
+        if ! printf '%s\n' "$antwort" | grep -q "\"name\": *\"$zone\""; then
+            rot "Die Zone $zone ist mit diesem Token nicht sichtbar – Token aus dem Hetzner-Projekt erzeugen, in dem die Zone liegt."
+            exit 1
+        fi
+        gruen "  Hetzner-API ok, Zone $zone gefunden."
+        le="$(curl -sS -m 15 -o /dev/null -w '%{http_code}' https://acme-v02.api.letsencrypt.org/directory 2>/dev/null || true)"
+        if [ "$le" != "200" ]; then
+            rot "Der Server erreicht Let's Encrypt nicht (HTTP $le) – ausgehend https zu acme-v02.api.letsencrypt.org freigeben."
+            exit 1
+        fi
+        gruen "  Let's Encrypt erreichbar."
     else
-        openssl x509 -in "$fc" -noout >/dev/null 2>&1 \
-            || { rot "fullchain.pem ist kein gültiges Zertifikat (PEM)."; exit 1; }
-        openssl pkey -in "$pk" -passin pass: -noout </dev/null >/dev/null 2>&1 \
-            || { rot "privkey.pem ist kein gültiger Schlüssel (oder mit Kennwort geschützt)."; exit 1; }
-        if [ "$(openssl x509 -in "$fc" -noout -pubkey | openssl sha256)" != \
-             "$(openssl pkey -in "$pk" -passin pass: -pubout </dev/null | openssl sha256)" ]; then
-            rot "privkey.pem gehört nicht zu fullchain.pem."
-            exit 1
-        fi
-        for name in "$domain" "$domain_test"; do
-            if ! openssl x509 -in "$fc" -noout -checkhost "$name" 2>/dev/null | grep -q "does match"; then
-                rot "Das Zertifikat lautet nicht auf $name:"
-                openssl x509 -in "$fc" -noout -subject -ext subjectAltName 2>/dev/null || true
-                [ "$name" = "$domain" ] && exit 1
-                echo "  (Nur die Testadresse fehlt – Live geht trotzdem, Test erst mit erweitertem Zertifikat.)"
+        blau "Zertifikat: Dateien der Systemadministration (TLS_MODUS=dateien)"
+        certdir="${CERT_DIR:-./zertifikat}"
+        fc="$certdir/fullchain.pem"; pk="$certdir/privkey.pem"
+        for datei in "$fc" "$pk"; do
+            if [ ! -f "$datei" ]; then
+                rot "Zertifikatsdatei fehlt: $datei"
+                echo "  fullchain.pem und privkey.pem in $certdir ablegen (oder CERT_DIR in Infisical /server setzen)"
+                echo "  und dieses Skript erneut starten."
+                exit 1
             fi
         done
-        openssl x509 -in "$fc" -noout -checkend 0 >/dev/null 2>&1 \
-            || { rot "Das Zertifikat ist abgelaufen."; exit 1; }
-        gruen "  Zertifikat passt, gültig bis $(openssl x509 -in "$fc" -noout -enddate | cut -d= -f2)"
-        openssl x509 -in "$fc" -noout -checkend 2592000 >/dev/null 2>&1 \
-            || rot "  Achtung: läuft in weniger als 30 Tagen ab – Systemadministration informieren."
+        if ! command -v openssl >/dev/null 2>&1; then
+            echo "  Hinweis: openssl fehlt – das Zertifikat wird nicht geprüft."
+        elif [ ! -r "$pk" ]; then
+            echo "  Hinweis: privkey.pem ist für $(id -un) nicht lesbar – Prüfung übersprungen."
+        else
+            openssl x509 -in "$fc" -noout >/dev/null 2>&1 \
+                || { rot "fullchain.pem ist kein gültiges Zertifikat (PEM)."; exit 1; }
+            openssl pkey -in "$pk" -passin pass: -noout </dev/null >/dev/null 2>&1 \
+                || { rot "privkey.pem ist kein gültiger Schlüssel (oder mit Kennwort geschützt)."; exit 1; }
+            if [ "$(openssl x509 -in "$fc" -noout -pubkey | openssl sha256)" != \
+                 "$(openssl pkey -in "$pk" -passin pass: -pubout </dev/null | openssl sha256)" ]; then
+                rot "privkey.pem gehört nicht zu fullchain.pem."
+                exit 1
+            fi
+            for name in "$domain" "$domain_test"; do
+                if ! openssl x509 -in "$fc" -noout -checkhost "$name" 2>/dev/null | grep -q "does match"; then
+                    rot "Das Zertifikat lautet nicht auf $name."
+                    [ "$name" = "$domain" ] && exit 1
+                fi
+            done
+            openssl x509 -in "$fc" -noout -checkend 0 >/dev/null 2>&1 \
+                || { rot "Das Zertifikat ist abgelaufen."; exit 1; }
+            gruen "  Zertifikat passt, gültig bis $(openssl x509 -in "$fc" -noout -enddate | cut -d= -f2)"
+        fi
     fi
+    chmod +x deploy.sh backup.sh 2>/dev/null || true
 fi
 
 # ---------- 6. Bauen und starten -------------------------------------
@@ -187,6 +220,28 @@ if [ "$zustand" != "healthy" ]; then
     exit 1
 fi
 
+if [ "$UMGEBUNG" = "live" ] && [ "$TLS_MODUS" = "hetzner" ]; then
+    blau "Warte auf das Zertifikat von Let's Encrypt (bis zu 3 Minuten) ..."
+    ergebnis="unbekannt"
+    for _ in $(seq 1 36); do
+        if docker logs docutago-web-proxy 2>&1 | grep -q "certificate obtained successfully"; then
+            ergebnis="ok"; break
+        fi
+        if docker logs docutago-web-proxy 2>&1 | grep -qi "could not get certificate\|obtaining certificate.*error"; then
+            ergebnis="fehler"; break
+        fi
+        sleep 5
+    done
+    aussteller="$(echo | openssl s_client -connect 127.0.0.1:443 -servername "$domain" 2>/dev/null | openssl x509 -noout -issuer 2>/dev/null || true)"
+    if printf '%s' "$aussteller" | grep -qi "let's encrypt"; then
+        gruen "  Zertifikat von Let's Encrypt ist aktiv: $aussteller"
+    else
+        rot "  Noch kein Let's-Encrypt-Zertifikat aktiv ($ergebnis). Letzte Meldungen von Caddy:"
+        docker logs --tail 25 docutago-web-proxy 2>&1 | grep -i "tls\|acme\|certificate\|error" | tail -10 || true
+        echo "  Caddy versucht es selbst weiter. Später prüfen:  docker logs docutago-web-proxy | grep -i certificate"
+    fi
+fi
+
 # ---------- 7. Zusammenfassung ---------------------------------------
 if [ "$UMGEBUNG" = "live" ]; then adresse="$domain"; else adresse="docutago-test.actago.info"; fi
 echo
@@ -196,7 +251,7 @@ echo
 echo "  Prüfen:   https://$adresse/health   → {\"datenbank\":true,\"redis\":true}"
 echo
 echo "  Noch zu erledigen (falls nicht schon geschehen):"
-echo "   1. Internen DNS-Eintrag $adresse auf diesen Server zeigen lassen"
+echo "   1. Internen DNS-Eintrag $adresse auf diesen Server zeigen lassen (192.168.0.50)"
 echo "   2. Im Zoho-Client als Redirect-URI eintragen:"
 echo "      https://$adresse/auth/zoho/callback"
 [ "$UMGEBUNG" = "live" ] && \
